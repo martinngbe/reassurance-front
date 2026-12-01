@@ -17,6 +17,12 @@ apiClient.interceptors.request.use((config) => {
 apiClient.interceptors.response.use(
   (response) => response,
   (error) => {
+
+      // ✅ Laisse passer le 409 tel quel : le composant le gère lui-même
+    if (error.response?.status === 409) {
+      return Promise.resolve(error.response)
+    }
+
       const {info, error: showError } = useToast()
 
     // Détecte une coupure réseau pure (pas de réponse du serveur)
@@ -35,10 +41,6 @@ apiClient.interceptors.response.use(
     else if (error.response && error.response.status >= 500) {
       showError('status=500 : Le serveur rencontre des difficultés. Réessayez plus tard.', 'Erreur serveur',{ duration: 4000, closable: true })
     }
-
-
-
-
 
     const url = error.response?.config.url
     //console.log("url:",url)

@@ -15,6 +15,7 @@ const KEY = 'quittancePlacements'
 
 export function useQuittancePlacements(
   quittanceId: Ref<number> | number | null,
+  quittanceTrancheId: Ref<number> | number | null,
   params: ComputedRef<PaginationParams>) {
   const queryClient = useQueryClient()
   const store = useQuittancePlacementStore()
@@ -23,6 +24,7 @@ export function useQuittancePlacements(
     search: params.value.search,
     sortKey: params.value.sortKey,
     sortDirection: params.value.sortDirection,
+    quittanceTrancheId: quittanceTrancheId,
     quittanceId: quittanceId, // ⭐ on relance la liste si on change de quittance
   }))
 
@@ -33,6 +35,7 @@ export function useQuittancePlacements(
       const response = await quittancePlacementApi.getAll({ 
         ...toValue(params),
         ...(quittanceId  != null && { quittanceId: toValue(quittanceId) }),
+        ...(quittanceTrancheId  != null && { quittanceTrancheId: toValue(quittanceTrancheId) }),
          page, limit })
       return response as PaginatedResponse<QuittancePlacement>
     },
@@ -50,6 +53,12 @@ export function useQuittancePlacements(
       if (created) store.selectQuittancePlacement(created) // ⭐ sélection auto
       invalidate()
     },
+    onError: (_e, _v, ctx) => {
+      // console.warn(' __  const createQuittancePlacement = useMutation  __ ')
+      // console.log(' _e :',_e)
+      // console.log(' _v :',_v)
+      // console.log(' ctx :',_e)
+    }, 
   })
   const createQuittanceCessionLegale = useMutation({
     mutationFn: (data:QuittanceCessionLegale) => quittancePlacementApi

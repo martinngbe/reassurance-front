@@ -16,19 +16,32 @@ import { useQuittanceStore } from '@/services/quittances/quittance/quittance.sto
 
 import type { IResponse, PaginationParams } from '@/type/pagination'
 import { useCumulTauxCession } from '@/services/quittances/quittance-placement/useCumulTauxCession'
-import { PAGE_SIZE } from '@/utilitaire/utilitaire'
+import { ECRAN_QUITTANCE_TRANCHE, useEcransStore } from '@/services/ecrans/ecrans.store'
+import { useQuittanceTrancheStore } from '@/services/quittances/quittance-tranche/quittance-tranche.store'
 
+const ecranStore = useEcransStore()
+const quittanceTrancheStore = useQuittanceTrancheStore()
 const quittanceStore = useQuittanceStore()
 const currentQuittance = computed(()=> quittanceStore.currentQuittance)
 // id de la quittance en cours
-const currentQuittanceId =  currentQuittance.value?  
+const currentQuittanceId =  
+        currentQuittance.value?  
         currentQuittance.value.id : null
+
 const quittancePlacementStore = useQuittancePlacementStore()
 // ✅ AJOUT : refs réactives pour le composable
 const placementEnEditionRef = computed(() => props.quittancePlacement ?? null)
 const policeQuittance = computed(()=> currentQuittance.value?.police)
 const natureOffre = computed(()=> policeQuittance.value?.natureOffre)
 const isProportionnelle = computed(()=> natureOffre.value?.isProportionnelle)
+const isXs = natureOffre.value?.isXs
+const currentQuittanceTranche =  quittanceTrancheStore.currentQuittanceTranche
+const isEcranTrancheXs = ecranStore.currentEcran === ECRAN_QUITTANCE_TRANCHE
+const currentQuittanceTrancheId =  
+        currentQuittanceTranche?  
+        currentQuittanceTranche.id : null
+
+
 console.warn(' _______ TQuittancePlacementForm.vue _________')
 console.log('isProportionnelle.value:',isProportionnelle.value)
 console.log('natureOffre.value:',natureOffre.value)
@@ -75,13 +88,17 @@ const isEditing = computed(() => !!props.quittancePlacement)
 const formMode = computed<'create' | 'edit'>(() => (isEditing.value ? 'edit' : 'create'))
 
 
-const quittanceId =  props.quittancePlacement?
-props.quittancePlacement.quittanceId :
-currentQuittanceId
+const quittanceId = isEcranTrancheXs
+  ? null
+  : props.quittancePlacement?.quittanceId ?? currentQuittanceId ?? null
 
+const quittanceTrancheId = !isEcranTrancheXs
+  ? null
+  : props.quittancePlacement?.quittanceTrancheId ?? currentQuittanceTrancheId ?? null
+  
 const params = computed<PaginationParams>(() => ({}))
 const { createQuittancePlacement, updateQuittancePlacement, deleteQuittancePlacement } =
-  useQuittancePlacements(quittanceId, params)
+  useQuittancePlacements(quittanceId,quittanceTrancheId, params)
 
 const loading = computed(() =>
   createQuittancePlacement.isPending.value ||
@@ -189,14 +206,16 @@ const quittancePlacementFields = computed<FormField[]>(() => {
 
 function initializeFormData(): QuittancePlacementFormData {
   // ✅ Vérifier la prop de l'entité plutôt que le store parent
-  console.log(" -- TQuittancePlacementForm.initializeFormData -- ")
+  console.warn(" -- TQuittancePlacementForm.initializeFormData -- ")
   console.log(" props.quittancePlacement: ",props.quittancePlacement)
   if (!props.quittancePlacement) { 
-    return Object.fromEntries(
+    const newQuittancePlacement= Object.fromEntries(
       quittancePlacementFields.value
         .filter((f) => 'key' in f)
         .map((f) => [f.key, f.type === 'checkbox' ? true : ''])
     ) as unknown as QuittancePlacementFormData
+    console.log(" newQuittancePlacement: ",newQuittancePlacement)
+    return newQuittancePlacement
   }
 
   const data = { ...props.quittancePlacement } as QuittancePlacementFormData
@@ -209,7 +228,12 @@ function initializeFormData(): QuittancePlacementFormData {
   if (data.quittance) {
     data.quittanceId = data.quittance
     delete data.quittance
-  } 
+  }
+
+  if (data.quittanceTranche) {
+    data.quittanceTrancheId = data.quittanceTranche
+    delete data.quittanceTranche
+  }   
   if (data.acteur) {
     data.acteurId = data.acteur
     delete data.acteur
@@ -250,13 +274,14 @@ function toNumber(value: unknown): number | null {
 }
 
 function buildPayload(data: Record<string, any>): UpdateQuittancePlacementDto {
-   const quittanceId = extractId(data.quittanceId) ?? 
-       currentQuittanceId
+   const quittanceId =isEcranTrancheXs? null: extractId(data.quittanceId) ??currentQuittanceId
+   const quittanceTrancheId = !isEcranTrancheXs?null: extractId(data.quittanceTrancheId) ??currentQuittanceTrancheId
    const primeBrute = currentQuittance.value? currentQuittance.value.primeBrute  : 0  
    const estimationPrime = currentQuittance.value? currentQuittance.value.estimationPrime  : 0  
 
   return {
     quittanceId,
+    quittanceTrancheId,
     primeBrute,
     estimationPrime,
     tauxCession: toNumber(data.tauxCession)?? 0,
@@ -275,18 +300,22 @@ function buildPayload(data: Record<string, any>): UpdateQuittancePlacementDto {
 const handleSubmit = async (data: Record<string, any>) => {
                 errorMessage.value = null
                 const payload = buildPayload(data)
-                console.warn('TQuittancePlacementForm.vue 257')
+                console.warn('TQuittancePlacementForm.vue handleSubmit')
                 console.log('payload:',payload)
+                console.log('data:',data)
 
-                if (!payload.quittanceId) {
-                  errorMessage.value = 'Quittance manquante : impossible d’enregistrer le placement.'
+                if (!payload.quittanceId && !payload.quittanceTrancheId) {
+                  errorMessage.value = 'QuittanceId et QuittanceTrancheID sont  manquantes : impossible d’enregistrer le placement.'
                   return
                 }
                 if (!payload.acteurId || !payload.naturePlacementId) {
                   errorMessage.value = 'Acteur et nature du placement sont obligatoires.'
                   return
                 }
-
+                if (!payload.tauxCession || payload.tauxCession==0) {
+                  errorMessage.value = 'Saisissez le Taux de cession svp.'
+                  return
+                }
                 // ✅ AJOUT : garde-fou front avant envoi
                 const { depasse, nouveauCumul } = verifierDepassement(payload.tauxCession)
                 if (depasse) {
@@ -309,7 +338,10 @@ const handleSubmit = async (data: Record<string, any>) => {
                     await fetchCumulTaux() // ← ✅ ACTUALISATION APRÈS UPDATE
                     emit('success', 'Placement modifié avec succès')
                   } else {
+                   
+                    console.log('__ INSERTION  __ ')
                     const res = await createQuittancePlacement.mutateAsync(payload as CreateQuittancePlacementDto)
+                    console.log('res:',res)
                     if (res) quittancePlacementStore.selectQuittancePlacement(res)
                     await fetchCumulTaux() // ← ✅ ACTUALISATION APRÈS CREATE
                     emit('success', 'Placement créé avec succès')
@@ -332,7 +364,6 @@ const handleDelete = async () => {
     errorMessage.value = err?.response?.data?.message || 'Erreur lors de la suppression.'
   }
 }
-
 const handleCancel = () => { errorMessage.value = null; emit('cancel') }
 </script>
 

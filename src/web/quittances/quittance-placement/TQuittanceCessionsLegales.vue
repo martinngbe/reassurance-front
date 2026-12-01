@@ -2,7 +2,9 @@
 import TButton from '@/composants/forms/TButton.vue'
 import TLayoutModule from '@/composants/layout/TLayoutModule.vue'
 import { useToast } from '@/composants/toast/useToast'
+import { ECRAN_QUITTANCE_TRANCHE, useEcransStore } from '@/services/ecrans/ecrans.store'
 import { useQuittancePlacements } from '@/services/quittances/quittance-placement/useQuittancePlacement'
+import { useQuittanceTrancheStore } from '@/services/quittances/quittance-tranche/quittance-tranche.store'
 import { useQuittanceStore } from '@/services/quittances/quittance/quittance.store'
 import { useCessionLegaleStore } from '@/services/referentiel/cession-legale/cession-legale.store'
 import type { PaginationParams } from '@/type/pagination'
@@ -14,29 +16,51 @@ const emit = defineEmits<{
 }>()
 const quittanceStore = useQuittanceStore()
 const cessionLegaleStore = useCessionLegaleStore()
+const quittanceTrancheStore = useQuittanceTrancheStore()
+const ecranStore = useEcransStore()
 
-const currentQuittance = computed(() => quittanceStore.currentQuittance)
-const currentCessionLegale = computed(() => cessionLegaleStore.currentCessionLegale)
+const currentQuittance =  computed(()=>quittanceStore.currentQuittance)
+const currentCessionLegale = computed(()=>cessionLegaleStore.currentCessionLegale) 
+const policeQuittance = currentQuittance.value?.police
+const natureOffre = policeQuittance?.natureOffre
+const isQuittanceXs = natureOffre?.isXs
+const currentQuittanceTranche =  quittanceTrancheStore.currentQuittanceTranche
+const isEcranQuittanceTranche = ecranStore.currentEcran===ECRAN_QUITTANCE_TRANCHE
+
 const params = computed<PaginationParams>(() => ({}))
-const {createQuittanceCessionLegale} = useQuittancePlacements(null ,params )
+const {createQuittanceCessionLegale} = useQuittancePlacements(null , null ,params )
 // Visible seulement si LES DEUX valeurs sont présentes
-const canShowButton = computed(
-  () => !!currentQuittance.value && !!currentCessionLegale.value
+const isAfficheBoutonAjout = computed(
+  () => !!currentQuittance && !!currentCessionLegale
 )
 //const isExecuteCessionLegale = ref(false)
 const ajoutCessionLegale=async ()=>{
-  if(!currentQuittance.value){
+  if(!currentQuittance){
     warning('Vous devez selectionner une quittance svp ...')
     return
   }
-  if(!currentCessionLegale.value){
+  if(!currentCessionLegale){
     warning('Vous devez selectionner une cession légale svp ...')
     return
   }
+
+  if(isQuittanceXs && isEcranQuittanceTranche && !currentQuittanceTranche){
+    warning('Vous devez selectionner une tranche pour appliquer la cession ...')
+    return
+  }
   isPatientez.value=true
+  const quittanceTrancheId = 
+  isQuittanceXs &&
+  isEcranQuittanceTranche &&
+  currentQuittanceTranche 
+  ? currentQuittanceTranche.id : null  
+
+
+ const cessionLegaleId = currentCessionLegale.value ? currentCessionLegale.value.id : 0
   const response = await createQuittanceCessionLegale.mutateAsync({
-    quittanceId :currentQuittance.value.id,
-    cessionLegaleId:  currentCessionLegale.value.id
+    quittanceId :currentQuittance.value?.id,
+    ...(quittanceTrancheId? {quittanceTrancheId}: null ) ,
+    cessionLegaleId
   })
   console.warn(' _____  Exécution ajoutCessionLegale')
   console.log(' response:',response)
@@ -48,16 +72,19 @@ const isPatientez = ref(false)
 let timeoutId: ReturnType<typeof setTimeout> | undefined
 
 watch(
-  [currentQuittance, currentCessionLegale],
+  [() => currentQuittance, () => currentCessionLegale],
   () => {
-    // Chaque changement masque le bouton, puis le réaffiche après 300 ms
+    console.warn(' ___ TQuittanceCessionsLegales.vue watch ___ ')
+    console.log(' isAfficheBoutonAjout:',isAfficheBoutonAjout)
+    console.log(' currentCessionLegale?.id:',currentCessionLegale.value?.id)
+    
     isPatientez.value = true
     clearTimeout(timeoutId)
     timeoutId = setTimeout(() => {
       isPatientez.value = false
     }, 300)
   },
-  { flush: 'post' } // pas besoin de `immediate` : isPatientez vaut false au départ
+  { flush: 'post' }
 )
 
 onBeforeUnmount(() => {clearTimeout(timeoutId) ; cessionLegaleStore.clearSelection()})
@@ -69,10 +96,10 @@ onBeforeUnmount(() => {clearTimeout(timeoutId) ; cessionLegaleStore.clearSelecti
 
         <div class="flex justify-center w-full mt-4">
       
-            <TButton v-if="canShowButton && !isPatientez" variant="soft" size="2xl" 
+            <TButton v-if="currentCessionLegale && !isPatientez" variant="soft" size="2xl" 
                     @click="ajoutCessionLegale" >
-              <div class="flex flex-col justify-center mt-4 w-full cursor-pointer">
-                 <p class="uppercase font-extrabold">{{ currentCessionLegale!.acteur.raisonSociale }}</p> 
+              <div class="flex flex-col justify-center mt-4 w-full cursor-pointer" v-if="currentCessionLegale">
+                 <p class="uppercase font-extrabold">{{ currentCessionLegale.acteur.raisonSociale }}</p> 
                   <p class="lowercase text-xs italic">Ajouter comme cession légale</p>
                </div>
             </TButton>

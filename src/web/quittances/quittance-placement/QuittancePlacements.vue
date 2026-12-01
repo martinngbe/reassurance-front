@@ -19,21 +19,40 @@ import TQuittancePlacementForm from './TQuittancePlacementForm.vue'
 import { useCumulTauxCession } from '@/services/quittances/quittance-placement/useCumulTauxCession.ts'
 import TDisplayPourCentage from '@/composants/utilitaire/TDisplayPourCentage.vue'
 import QuittanceInfoPolice from '../quittance/fiche/QuittanceInfoPolice.vue'
+import { useQuittanceTrancheStore } from '@/services/quittances/quittance-tranche/quittance-tranche.store.ts'
+import { ECRAN_QUITTANCE_TRANCHE, useEcransStore } from '@/services/ecrans/ecrans.store.ts'
+import TQuittancePlacement from './TQuittancePlacement.vue'
 
 const props = defineProps<{
   isPlacementQuittancePlacement?: boolean 
 }>()
 const { success, error, warning, info } = useToast()
 const quittanceStore = useQuittanceStore()
+const ecranStore = useEcransStore()
+const quittanceTrancheStore = useQuittanceTrancheStore()
 const currentQuittance = computed(()=> quittanceStore.currentQuittance)
+
 const quittancePlacementStore = useQuittancePlacementStore()
-const titreFenetre = ref('SéCURITé')
-titreFenetre.value =currentQuittance.value?  "SéCURITé QUITTANCE N°"+ currentQuittance.value.numero : "BORDEREAUX"
+
 
 const policeQuittance = computed(()=> currentQuittance.value?.police)
 const natureOffre = computed(()=> policeQuittance.value?.natureOffre)
 const isProportionnelle = computed(()=> natureOffre.value?.isProportionnelle)
+const isQuittanceXs = computed(()=> natureOffre.value?.isXs)
+const currentQuittanceTranche = computed(()=> quittanceTrancheStore.currentQuittanceTranche)
+const isEcranTrancheXs = computed(()=>ecranStore.currentEcran === ECRAN_QUITTANCE_TRANCHE) 
 
+const showModalSecurite = ref(false)
+const titreFenetre = ref('SéCURITé')
+const isSecuritePourQuittanceXs = currentQuittance.value && isQuittanceXs && currentQuittanceTranche.value
+const libelleTitre = "SéCURITé QUITTANCE N°"+ currentQuittance.value?.numero
+const libelleTranche = isSecuritePourQuittanceXs? " / Tranche N°"+currentQuittanceTranche.value.numeroTranche:""
+
+titreFenetre.value =isSecuritePourQuittanceXs? 
+libelleTitre +libelleTranche : 
+currentQuittance.value ? 
+libelleTitre :
+"BORDEREAUX"
 // ✅ AJOUT : composable de cumul des taux
 const quittanceIdRef = computed(() => currentQuittance.value?.id ?? null)
 const {
@@ -63,8 +82,17 @@ const params = computed<PaginationParams>(() => ({
 }))
 
 // ==================== API + CRUD ====================
-const quittanceId = currentQuittance.value? currentQuittance.value.id : 0
-const store = useQuittancePlacements(quittanceId,params)
+//const quittanceId = currentQuittance.value? currentQuittance.value.id : 0
+const quittanceId = currentQuittance.value?.id ?? null
+const quittanceTrancheId = !isEcranTrancheXs && !isQuittanceXs
+  ? null
+  : currentQuittanceTranche.value?.id ?? null
+
+console.warn(' __ QuittancePlacements.vue __ ')  
+console.log('isEcranTrancheXs :',isEcranTrancheXs) 
+console.log('quittanceId :',quittanceId) 
+console.log('quittanceTrancheId :',quittanceTrancheId) 
+const store = useQuittancePlacements(quittanceId,quittanceTrancheId,params)
 
 // ✅ Destructurer les mutations dont tu as besoin
 const { quittancePlacements, updateQuittancePlacement, deleteQuittancePlacement } = store
@@ -106,7 +134,7 @@ const quittancePlacementColumns = computed(()=>{
 
 })
              
-console.log("quittancePlacementColumns.value:",quittancePlacementColumns.value )
+//console.log("quittancePlacementColumns.value:",quittancePlacementColumns.value )
 // ==================== DONNÉES TABLE ====================
 // Accéder via store.quittancePlacements
 const quittancePlacementRows = computed(() => store.quittancePlacements.items.value)
@@ -196,16 +224,21 @@ const onFormSuccess = async (message: string) => {
 const openCreate = () => {
   quittancePlacementToEdit.value = null
   titleModal.value = 'Nouveau Placement'
-  showModal.value = true
+  //showModal.value = true
+  console.log(' __ _____________________ __ ')
+  console.log(' __ QuittanceTranches.vue __ ')
+  console.log(' __ _____________________ __ ')
+  quittancePlacementStore.clearSelection()
+  showModalSecurite.value=true;
 }
 const handleNouveau = () => openCreate()
 
 const openEdit = (quittancePlacement: QuittancePlacementRow) => {
   // ✅ Assigner l'objet à la ref pour le passer en prop au formulaire
   quittancePlacementToEdit.value = quittancePlacement as QuittancePlacement
-  console.log(' ____________ QuittancePlacements.openEdit ___________ ')
-  console.log('quittancePlacementToEdit.value:',quittancePlacementToEdit.value)
-  console.log('quittancePlacement:',quittancePlacement)
+  // console.log(' ____________ QuittancePlacements.openEdit ___________ ')
+  // console.log('quittancePlacementToEdit.value:',quittancePlacementToEdit.value)
+  // console.log('quittancePlacement:',quittancePlacement)
   quittancePlacementStore.selectQuittancePlacement(quittancePlacement as QuittancePlacement)
   titleModal.value = 'Modifier quittancePlacement'
   showModal.value = true
@@ -215,13 +248,8 @@ const handleModifier = () => {
     info('Veuillez sélectionner une quittancePlacement svp...', 'Info')
     return
   }
-  console.log(" _______________________________________________ ")
-  console.log("  QuittancePlacements.handleModifier  ")
-  console.log(" selectedQuittancePlacements.value:",selectedQuittancePlacements.value)
   const quittancePlacementId = selectedQuittancePlacements.value[0]
   const quittancePlacement = quittancePlacementRows.value.find((u: any) => u.id === quittancePlacementId)
-  console.log(" quittancePlacementId:",quittancePlacementId)
-  console.log(" quittancePlacement:",quittancePlacement)
  
   if (quittancePlacement) openEdit(quittancePlacement)
 }
@@ -301,6 +329,7 @@ watch(tableSearch, () => {
             <!-- Boutons d'action existants -->
             <TAction
               :active-nouveau="true"
+              :masque-autre="true"
               :active-modifier="isLigneSelectionnee"
               :active-impression="isLigneSelectionnee"
               :active-supprimer="isLigneSelectionnee"
@@ -372,5 +401,14 @@ watch(tableSearch, () => {
                     </p>
                   </template>
                 </TDemandeConfirmation>
+  </TModal>
+  <!-- ⭐ MODALE D'AFFICHAGE PLACEMENT (SECURITE) -->
+  <TModal v-model="showModalSecurite" title="Sécurité" width="90%" height="85%">   
+    <template #default><TQuittancePlacement :is-formulaire-saisie="true"/></template>
+    <template #footer>
+      <div class="flex justify-between">
+        <TButton variant="solid" width="xl" @click="showModalSecurite=false">Fermer</TButton>
+      </div>
+    </template>    
   </TModal>
 </template>

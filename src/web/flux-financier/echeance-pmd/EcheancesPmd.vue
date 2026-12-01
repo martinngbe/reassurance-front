@@ -4,7 +4,6 @@ import type { SortState, TableColumn } from '@/composants/forms/common'
 import { computed, ref,  watch } from 'vue'
 import { PAGE_SIZE } from '@/utilitaire/utilitaire'
 
-import { formatDecimal } from '@/utilitaire/number'
 import TDisplayNumber from '@/composants/utilitaire/TDisplayNumber.vue'
 import TModal from '@/composants/display/TModal.vue'
 import { useToast } from '@/composants/toast/useToast.ts'
@@ -18,8 +17,10 @@ import TDemandeConfirmation from '@/composants/utilitaire/TDemandeConfirmation.v
 import { useEcheancePmdStore } from '@/services/flux-financiers/echeance-pmd/echeance-pmd.store.ts'
 import { useEcheancesPmd } from '@/services/flux-financiers/echeance-pmd/useEcheancesPmd.ts'
 import type { EcheancePmd } from '@/services/flux-financiers/echeance-pmd/echeance-pmd.ts'
-import TCumulIndicator from '@/composants/utilitaire/ TCumulIndicator.vue'
 import TCumulBadge from '@/composants/utilitaire/TCumulBadge.vue'
+import { useQuittanceTrancheCumul } from '@/services/quittances/quittance-tranche/useQuittanceTrancheCumul.ts'
+import TButton from '@/composants/forms/TButton.vue'
+import TSelecteurMois from '@/composants/utilitaire/TSelecteurMois.vue'
 
 
 //const titreFenetre = ref('échéances PMD')
@@ -39,6 +40,7 @@ const emit = defineEmits<{
 const showModalFicheEcheancePmd = ref(false)
 const showModal = ref(false)
 const showModalConfirmation = ref(false)
+const showModalGenerationAutomatique = ref(false)
 const quittanceStore = useQuittanceStore()
 const currentQuittance = computed(()=>quittanceStore.currentQuittance)
 const titreFenetre = ref('ECHéANCE PMD')
@@ -55,7 +57,6 @@ console.log(" ----- isCession:",isCession)
 const quittanceId = quittanceStore.currentQuittance? quittanceStore.currentQuittance.id : 0
 const params = {quittanceId}
 console.log(" ----- params:",params)
-console.warn(" __________________")
 // ✅ Destructurer les mutations dont tu as besoin
 const { echeancesPmd, updateEcheancePmd, deleteEcheancePmd } = useEcheancesPmd(params)
 
@@ -65,8 +66,23 @@ const echeancePmdToEdit = ref<EcheancePmd | null | undefined>(null)
 // //////////////////////////////////////////////////////////////
 // ✅ INDICATEURS DE CUMUL
 // //////////////////////////////////////////////////////////////
+console.log(' quittanceId:',quittanceId)
+const {  quittanceTrancheCumul } = useQuittanceTrancheCumul(quittanceId)
+const {
+  data: cumulPrimeTranche,
+  isLoading,
+  isError,
+  //error,
+  isFetching,
+} = quittanceTrancheCumul
+
 const maxEcheances = computed(() => (currentQuittance.value as any)?.nombreEcheancePmd ?? 0)
-const maxPrime = computed(() => Number((currentQuittance.value as any)?.estimationPrime ?? 0))
+//const maxPrime = computed(() => Number((currentQuittance.value as any)?.estimationPrime ?? 0))
+const maxPrime = computed(() => Number(cumulPrimeTranche.value ?? 0))
+
+console.warn(' ____  EcheancesPmd.vue  ____ ')
+console.log(' cumulPrimeTranche.value:',cumulPrimeTranche.value)
+console.log(' maxPrime.value:',maxPrime.value)
 
 const currentEcheancesCount = computed(() => echeancePmdRows.value.length)
 const currentPrimeSum = computed(() => {
@@ -76,8 +92,7 @@ const currentPrimeSum = computed(() => {
 // ==================== COLONNES ====================
 const echeancePmdColumns = computed(()=>{
     const allColumns: TableColumn[] = [
-                    { key: 'isAnnule',       label: 'Actif',  width: '5%',   minWidth: 80},
-                   
+                    { key: 'isAnnule',      label: 'Actif',  width: '5%',   minWidth: 80},                   
                     { key: 'numeroTranche', label: 'N°Tranche',       width: '5%',   minWidth: 80 ,  align: 'center'},
                     { key: 'periode',       label: 'Période',         width: '20%',   minWidth: 80,  align: 'center' },
                    
@@ -87,13 +102,13 @@ const echeancePmdColumns = computed(()=>{
                     { key: 'devise',        label: 'Devise',          width: '30%',   minWidth: 80,   align:'center'},
                    
                   ]
-  console.warn("---- ECHEANCES PMD allColumns:",allColumns )
+  //console.warn("---- ECHEANCES PMD allColumns:",allColumns )
  
   return allColumns
 
 })
              
-console.log("echeancePmdColumns.value:",echeancePmdColumns.value )
+//console.log("echeancePmdColumns.value:",echeancePmdColumns.value )
 // ==================== DONNÉES TABLE ====================
 // Accéder via store.echeancesPmd
 const echeancePmdRows = computed(() => echeancesPmd.items.value)
@@ -128,7 +143,7 @@ async function handleLoadMore() {
 
 // ==================== MODALES ====================
 const onRowClick = ( row: any, index: number)=>{
-    console.log(" --- EcheancesPmd.onRowClick  --- ")
+    //console.log(" --- EcheancesPmd.onRowClick  --- ")
     echeancePmdStore.selectEcheancePmd(row as EcheancePmd)       
     emit('row-click',row as EcheancePmd)
 }
@@ -141,7 +156,9 @@ const closeModal = () => {
   // ✅ Optionnel : effacer la sélection à la fermeture
   // echeancePmdStore.clearSelection()
 }
-
+const handleGenerationAutomatique =()=>{
+    showModalGenerationAutomatique.value=true
+}
 // ==================== HANDLERS CRUD ====================
 const onFormSuccess = async (message: string) => {
   closeModal()
@@ -149,9 +166,8 @@ const onFormSuccess = async (message: string) => {
   // ✅ La echeancePmd courante est déjà à jour via updateCurrentEcheancePmd
   await echeancesPmd.refresh()
 }
-
 const openEdit = (echeancePmd: EcheancePmdRow) => {
-  console.log(' ___  EcheancesPmd.openEdit _____')
+  //console.log(' ___  EcheancesPmd.openEdit _____')
   // ✅ Sélectionner via le store
   echeancePmdStore.selectEcheancePmd(echeancePmd as EcheancePmd)
   // ✅ Mettre à jour la prop pour le formulaire
@@ -159,32 +175,29 @@ const openEdit = (echeancePmd: EcheancePmdRow) => {
   titleModal.value = 'Modifier Echéance PMD'
   showModal.value = true
 }
-
 const openCreate = () => {
   // ✅ Réinitialiser la sélection
   echeancePmdToEdit.value = null
   echeancePmdStore.clearSelection()
   titleModal.value = 'Nouvelle Échéance PMD'
   showModal.value = true
-  console.log(' ----- openCreate :', echeancePmdToEdit.value)
+  //console.log(' ----- openCreate :', echeancePmdToEdit.value)
 }
-
 const handleNouveau = () => openCreate()
 const handleModifier = () => {
   if (selectedEcheancesPmd.value.length === 0) {
     info('Veuillez sélectionner une echeancePmd svp...', 'Info')
     return
   }
-  console.log(" ---- EcheancesPmd.handleModifier ------")
-  console.log(" selectedEcheancesPmd.value:",selectedEcheancesPmd.value)
+  //console.log(" ---- EcheancesPmd.handleModifier ------")
+  //console.log(" selectedEcheancesPmd.value:",selectedEcheancesPmd.value)
   const echeancePmdId = selectedEcheancesPmd.value[0]
   const echeancePmd = echeancePmdRows.value.find((u: any) => u.id === echeancePmdId)
-  console.log(" echeancePmdId:",echeancePmdId)
-  console.log(" echeancePmd:",echeancePmd)
+  //console.log(" echeancePmdId:",echeancePmdId)
+  //console.log(" echeancePmd:",echeancePmd)
  
   if (echeancePmd) openEdit(echeancePmd)
 }
-
 const handleSupprimer = () => {
   if (selectedEcheancesPmd.value.length === 0) {
     warning('Veuillez sélectionner un echeancePmd', 'Attention')
@@ -194,7 +207,6 @@ const handleSupprimer = () => {
   echeancePmdToEdit.value = echeancePmdRows.value.find((u: any) => u.id === echeancePmdId) ?? null
   if (echeancePmdToEdit.value) showModalConfirmation.value = true
 }
-
 const handleConfirmeSuppression = async () => {
   const echeancePmd = echeancePmdToEdit.value
   if (!echeancePmd) return
@@ -225,9 +237,6 @@ watch(tableSearch, () => {
 
 <template>
 
-   
-
-
   <TTable
     v-model:selected-keys="selectedEcheancesPmd"
     :show-index="true"
@@ -256,22 +265,24 @@ watch(tableSearch, () => {
     @row-double-click="onRowDoubleClick"
     @load-more="handleLoadMore"
   >
-    <template #caption-extra>
-      <div class="flex justify-between" v-if="isAfficheSearch">
-        <input
-          v-model="tableSearch"
-          type="text"
-          placeholder="Rechercher…"
-          class="h-8 rounded-lg border border-neutral-300 bg-white px-3 text-sm outline-none focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-100"
-        />
-      </div>
-    </template>
- <template #caption>
+        <template #caption-extra>
+          <div class="flex justify-between" v-if="isAfficheSearch">
+            <input
+              v-model="tableSearch"
+              type="text"
+              placeholder="Rechercher…"
+              class="h-8 rounded-lg border border-neutral-300 bg-white px-3 text-sm outline-none focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-100"
+            />
+          </div>
+        </template>
+  <template #caption>
       <!-- ✅ Ligne du caption : TAction + Badges -->
       <div class="flex items-center justify-between gap-3">
         <!-- Actions (gauche) -->
         <TAction
           :active-nouveau="true"
+          :active-autre="true"
+          content-autre="Générer automatique"
           content-nouveau="Générer manuellement"
           :active-modifier="isLigneSelectionnee"
           :active-supprimer="isLigneSelectionnee"
@@ -280,6 +291,7 @@ watch(tableSearch, () => {
           @supprimer="handleSupprimer"
           @modifier="handleModifier"
           @nouveau="handleNouveau"
+          @autre="handleGenerationAutomatique"
           @actualiser="handelActualise"
         />
 
@@ -291,7 +303,7 @@ watch(tableSearch, () => {
             :max="maxEcheances"
             :precision="0"
           />
-          <TCumulBadge
+          <TCumulBadge v-if="!isLoading"
             label="Primes"
             :current="currentPrimeSum"
             :max="maxPrime"
@@ -323,12 +335,6 @@ watch(tableSearch, () => {
     <template #cell-prime="{ value }">
         <TDisplayNumber :value="value" />
     </template>
-     
-    
-  
-
-
-
 
   </TTable>
 
@@ -337,26 +343,40 @@ watch(tableSearch, () => {
                 <!--TFicheEcheancePm /-->
           </template>
   </TModal>
+  <!-- FORMULAIRE DE SAISIE -->
   <TModal v-model="showModal" :title="titleModal" >
-    <TEcheancePmdForm
-      :loading="updateEcheancePmd.isPending.value"
-      :echeance-pmd-to-edit="echeancePmdToEdit"
-      @success="onFormSuccess"
-      @cancel="closeModal"
-    />
+          <TEcheancePmdForm
+            :loading="updateEcheancePmd.isPending.value"
+            :echeance-pmd-to-edit="echeancePmdToEdit"
+            @success="onFormSuccess"
+            @cancel="closeModal"
+          />
   </TModal>
+   <!-- DEMANDE CONFIRMATION POUR SUPPRESSION -->
   <TModal v-model="showModalConfirmation" title="Demande de confirmation">
-    <TDemandeConfirmation
-      @annuler="showModalConfirmation = false"
-      @confirmer="handleConfirmeSuppression"
-    >
-      <template #message>
-        <p class="text-xl text-neutral-800 dark:text-neutral-300 pb-4">
-          Voulez-vous supprimer le echeancePmd N°
-          <span class="font-extrabold">{{ echeancePmdToEdit?.periode }}</span>
-        </p>
-      </template>
-    </TDemandeConfirmation>
+          <TDemandeConfirmation
+            @annuler="showModalConfirmation = false"
+            @confirmer="handleConfirmeSuppression"
+          >
+            <template #message>
+              <p class="text-xl text-neutral-800 dark:text-neutral-300 pb-4">
+                Voulez-vous supprimer le echeancePmd N°
+                <span class="font-extrabold">{{ echeancePmdToEdit?.periode }}</span>
+              </p>
+            </template>
+          </TDemandeConfirmation>
+  </TModal>
+    <!-- FORMULAIRE GÉNÉRATION AUTOMATIQUE -->
+  <TModal v-model="showModalGenerationAutomatique" 
+      title="Génération Automatique">
+
+       <template #default><TSelecteurMois />></template>
+       <template #footer>
+           <TButton @click="showModalGenerationAutomatique=false" >
+              Fermer
+           </TButton>
+       </template>
+         
   </TModal>
 
 

@@ -10,6 +10,7 @@ import { useEcheancesPmd } from '@/services/flux-financiers/echeance-pmd/useEche
 import type { EcheancePmd, EcheancePmdFormData } from '@/services/flux-financiers/echeance-pmd/echeance-pmd'
 import { useEcheancePmdStore } from '@/services/flux-financiers/echeance-pmd/echeance-pmd.store'
 import { formatNumber } from '@/utilitaire/number'
+import { useQuittanceTrancheCumul } from '@/services/quittances/quittance-tranche/useQuittanceTrancheCumul'
 
 const quittanceStore = useQuittanceStore()
 // ✅ Rendre currentQuittance réactif
@@ -92,7 +93,17 @@ const loading = computed(() => createEcheancePmd.isPending.value || updateEchean
 
 // ==================== VALIDATION DES LIMITES (FRONTEND) ====================
 const maxEcheances = computed(() => (currentQuittance.value as any)?.nombreEcheancePmd ?? 0)
-const maxPrime = computed(() => Number((currentQuittance.value as any)?.estimationPrime ?? 0))
+//const maxPrime = computed(() => Number((currentQuittance.value as any)?.estimationPrime ?? 0))
+const quittanceId = quittanceStore.currentQuittance? quittanceStore.currentQuittance.id : 0
+const {  quittanceTrancheCumul } = useQuittanceTrancheCumul(quittanceId)
+const {
+  data: cumulPrimeTranche,
+  isLoading,
+  isError,
+  //error,
+  isFetching,
+} = quittanceTrancheCumul
+const maxPrime = computed(() => Number(cumulPrimeTranche.value ?? 0))
 
 const usedEcheances = computed(() => {
   if (isEditing.value && props.echeancePmdToEdit?.id) {

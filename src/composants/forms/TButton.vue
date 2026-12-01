@@ -54,7 +54,7 @@ const emit = defineEmits<{
   (e: 'click'): void
 }>()
 const onClick = ()=>{
-  console.log(" TButton Click")
+  //console.log(" TButton Click")
   emit('click')
 }
 </script>

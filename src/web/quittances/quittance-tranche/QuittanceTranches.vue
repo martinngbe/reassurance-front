@@ -6,11 +6,9 @@ import { PAGE_SIZE } from '@/utilitaire/utilitaire'
 
 import type { PaginationParams } from '@/type/pagination.ts'
 import TDisplayNumber from '@/composants/utilitaire/TDisplayNumber.vue'
-import { usePoliceStore } from '@/services/polices/police/police.store'
 import TModal from '@/composants/display/TModal.vue'
 import TAction from '@/composants/utilitaire/TAction.vue'
 import { useToast } from '@/composants/toast/useToast.ts'
-import {  useEcransStore } from '@/services/ecrans/ecrans.store.ts'
 import TDemandeConfirmation from '@/composants/utilitaire/TDemandeConfirmation.vue'
 import { useQuittanceStore } from '@/services/quittances/quittance/quittance.store.ts'
 import TDisplayDecimal from '@/composants/utilitaire/TDisplayDecimal.vue'
@@ -18,9 +16,15 @@ import TQuittanceTrancheForm from './TQuittanceTrancheForm.vue'
 import { useQuittanceTrancheStore } from '@/services/quittances/quittance-tranche/quittance-tranche.store.ts'
 import { useQuittanceTranches } from '@/services/quittances/quittance-tranche/useQuittanceTranche.ts'
 import type { QuittanceTranche } from '@/services/quittances/quittance-tranche/quittance-tranche.ts'
-import TAlert from '@/composants/display/TAlert.vue'
 import TDisplayPourCentage from '@/composants/utilitaire/TDisplayPourCentage.vue'
 import QuittanceInfoPolice from '../quittance/fiche/QuittanceInfoPolice.vue'
+import type { MenuItem } from '@/composants/menu-contextuel/contextMenu.ts'
+import { useContextMenu } from '@/composants/menu-contextuel/useContextMenu.ts'
+import { quittanceTrancheApi } from '@/services/quittances/quittance-tranche/quittance-tranche.api.ts'
+import { useQuittancePlacementStore } from '@/services/quittances/quittance-placement/quittance-placement.store.ts'
+import TButton from '@/composants/forms/TButton.vue'
+import TPdfViewer from '@/composants/display/TPdfViewer.vue'
+import TQuittancePlacement from '../quittance-placement/TQuittancePlacement.vue'
 
 const props = defineProps<{
   isTrancheQuittanceTranche?: boolean 
@@ -34,9 +38,9 @@ const policeQuittance =  computed(()=> currentQuittance.value?.police)
 const titreFenetre = ref('TRANCHES')
 titreFenetre.value =currentQuittance.value?  "TRANCHES QUITTANCE N°"+ currentQuittance.value.numero : "BORDEREAUX"
 
-console.log(' ____ nombreTrancheMax: ',nombreTrancheMax)
-console.log(' ____ currentQuittance.value: ',currentQuittance.value)
-console.log(' ____ policeQuittance.value: ',policeQuittance.value)
+// console.log(' ____ nombreTrancheMax: ',nombreTrancheMax)
+// console.log(' ____ currentQuittance.value: ',currentQuittance.value)
+// console.log(' ____ policeQuittance.value: ',policeQuittance.value)
 
 // ==================== ÉTAT LOCAL ====================
 const tableDensity = ref<'sm' | 'md' | 'lg'>('lg')
@@ -83,7 +87,7 @@ const quittanceTrancheColumns = computed(()=>{
 
 })
              
-console.log("quittanceTrancheColumns.value:",quittanceTrancheColumns.value )
+//console.log("quittanceTrancheColumns.value:",quittanceTrancheColumns.value )
 // ==================== DONNÉES TABLE ====================
 // Accéder via store.quittanceTranches
 const quittanceTrancheRows = computed(() => store.quittanceTranches.items.value)
@@ -152,7 +156,6 @@ const onRowClick = ( row: any, index: number)=>{
     quittanceTrancheStore.selectQuittanceTranche(row as QuittanceTranche)       
     emit('row-click',row as QuittanceTranche)
 }
-
 const closeModal = () => {
   showModal.value = false
 }
@@ -176,9 +179,9 @@ const handleNouveau = () => openCreate()
 const openEdit = (quittanceTranche: QuittanceTrancheRow) => {
   // ✅ Assigner l'objet à la ref pour le passer en prop au formulaire
   quittanceTrancheToEdit.value = quittanceTranche as QuittanceTranche
-  console.log(' ____________ QuittanceTranches.openEdit ___________ ')
-  console.log('quittanceTrancheToEdit.value:',quittanceTrancheToEdit.value)
-  console.log('quittanceTranche:',quittanceTranche)
+  //console.log(' ____________ QuittanceTranches.openEdit ___________ ')
+  //console.log('quittanceTrancheToEdit.value:',quittanceTrancheToEdit.value)
+  //console.log('quittanceTranche:',quittanceTranche)
   quittanceTrancheStore.selectQuittanceTranche(quittanceTranche as QuittanceTranche)
   titleModal.value = 'Modifier Tranche'
   showModal.value = true
@@ -188,20 +191,133 @@ const handleModifier = () => {
     info('Veuillez sélectionner une quittanceTranche svp...', 'Info')
     return
   }
-  console.log(" _______________________________________________ ")
-  console.log("  QuittanceTranches.handleModifier  ")
-  console.log(" selectedQuittanceTranches.value:",selectedQuittanceTranches.value)
+  //console.log(" _______________________________________________ ")
+  //console.log("  QuittanceTranches.handleModifier  ")
+  //console.log(" selectedQuittanceTranches.value:",selectedQuittanceTranches.value)
   const quittanceTrancheId = selectedQuittanceTranches.value[0]
   const quittanceTranche = quittanceTrancheRows.value.find((u: any) => u.id === quittanceTrancheId)
-  console.log(" quittanceTrancheId:",quittanceTrancheId)
-  console.log(" quittanceTranche:",quittanceTranche)
+  //console.log(" quittanceTrancheId:",quittanceTrancheId)
+  //console.log(" quittanceTranche:",quittanceTranche)
  
   if (quittanceTranche) openEdit(quittanceTranche)
 }
-
 const handleRefreshQuittanceTranche = ()=>{
   quittanceTranches.refresh()
 }
+
+
+// //////////////////////////////////////////
+// MENU CONTEXTUEL 
+// //////////////////////////////////////////
+const quittancePlacementStore = useQuittancePlacementStore()
+const showPdfModal = ref(false)
+const isPdfLoading = ref(false)
+const pdfBlob = ref<Blob | null>(null)
+const pdfFilename = ref('')
+//const showModalModification = ref(false)
+const showModalSecurite = ref(false)
+
+// ============ Clic droit SUR une ligne ============
+const onRowContextMenu = (
+  event: MouseEvent,
+  row: QuittanceTranche,
+  index: number
+): void => {
+  // La ligne est déjà sélectionnée par TTable, on ouvre juste le menu
+  onRowClick(row, index)
+  open(event, getQuittanceTrancheMenu(row))
+}
+// ⭐ FONCTIONS POUR L'IMPRESSION
+const handlePrintOne = async () => {
+  if (selectedQuittanceTranches.value.length === 0) {
+    info('Veuillez sélectionner une quittance à imprimer', 'Info')
+    return
+  }
+  
+  // lecture de la quittance sélectionnée
+  const quittanceTrancheId = Number(selectedQuittanceTranches.value[0])
+  const quittanceTranche = quittanceTrancheRows.value.find((u: any) => u.id === quittanceId)
+    showPdfModal.value = true
+    isPdfLoading.value = true
+    pdfFilename.value = `Tranche-${quittanceTranche?.numeroTranche}.pdf`
+  
+  pdfBlob.value = null
+  console.warn('QUITTANCESTRANCHES.VUES')
+  try {
+    pdfBlob.value = await quittanceTrancheApi.printOne(quittanceTrancheId)
+   
+    console.log('pdfBlob.value:',pdfBlob.value)
+  } catch (err: any) {
+    error('Erreur lors de la génération du PDF', 'Erreur')
+    showPdfModal.value = false
+  } finally {
+    isPdfLoading.value = false
+  }
+}
+// ============ Clic droit HORS ligne (fond du tableau) ============
+const onTableContextMenu = (event: MouseEvent): void => {
+  open(event, getTableMenu())
+}
+
+
+const { open } = useContextMenu();
+const getQuittanceTrancheMenu = (row: QuittanceTranche): MenuItem[] => [
+ 
+  {
+    label: 'Modifier',
+   // shortcut: 'F2',
+    disabled:  false,
+    action: () => handleModifier()
+  },
+  {
+    label: 'Supprimer',
+   // shortcut: 'F2',
+    //disabled:  false,
+    action: () => handleSupprimer()
+  },
+
+  
+  {
+    label: 'Imprimer',
+   // shortcut: 'F2',
+   // disabled:  false,
+    action: () => handlePrintOne()
+  },
+  
+  { type: 'separator' },
+  {
+    label: 'Sécurité XS',
+    //shortcut: 'Ctrl+S',
+    action: () => {
+      console.log(' __ _____________________ __ ')
+      console.log(' __ QuittanceTranches.vue __ ')
+       console.log(' __ _____________________ __ ')
+      quittancePlacementStore.clearSelection()
+      showModalSecurite.value=true;
+    }
+  },
+
+]
+
+const getTableMenu = (): MenuItem[] => [
+  {
+    label: 'Nouveau',
+    shortcut: 'Ctrl+N',
+    action: () => handleNouveau()
+  },
+  {
+    label: 'Actualiser',
+    //shortcut: 'F5',
+    action: () => handleRefreshQuittanceTranche()
+  },
+  { type: 'separator' },
+  {
+    label: 'Imprimer',
+    //action: () => exporterExcel()
+  }
+]
+
+
 // Debounce recherche
 let searchTimeout: number | undefined
 watch(tableSearch, () => {
@@ -239,6 +355,10 @@ watch(tableSearch, () => {
     @sort="onSort"
     @row-click="onRowClick"
     @load-more="handleLoadMore"
+
+
+    @row-contextmenu="onRowContextMenu"
+    @table-contextmenu="onTableContextMenu"
   >
     <template #caption-extra>
       <div class="flex justify-between" v-if="isAfficheSearch">
@@ -252,8 +372,7 @@ watch(tableSearch, () => {
     </template>
 
         <template #caption="{selectedCount , total}">
-          <div class="flex items-center justify-between gap-4">
-                
+          <div class="flex items-center justify-between gap-4">                
                 <QuittanceInfoPolice />
                 <!-- Boutons d'action existants -->
                 <TAction
@@ -268,8 +387,7 @@ watch(tableSearch, () => {
                   @actualiser="handleRefreshQuittanceTranche"
                 />
           </div>
-        </template> 
-       
+        </template>       
         <template #cell-primeTranche="{ value }">
             <TDisplayNumber :value="value" />
         </template>  
@@ -279,38 +397,69 @@ watch(tableSearch, () => {
         <template #cell-portee="{ value }">
               <TDisplayDecimal :value="value" />
         </template>
-         <template #cell-estimationPrime="{ value }">
+        <template #cell-estimationPrime="{ value }">
               <TDisplayDecimal :value="value" />
         </template>   
-         <template #cell-tauxPrime="{ value }">
+        <template #cell-tauxPrime="{ value }">
               <TDisplayPourCentage :value="value" />
-        </template>        
-        
-        
-
+        </template> 
   </TTable>
 
   
-    <TModal v-model="showModal" :title="titleModal"
-     >
-      <TQuittanceTrancheForm
-        :loading="updateQuittanceTranche.isPending.value"
-        :quittance-tranche="quittanceTrancheToEdit"
-        @success="onFormSuccess"
-        @cancel="closeModal"
-      />
-    </TModal>
-     <TModal v-model="showModalConfirmation" title="Demande de confirmation">
-                <TDemandeConfirmation
-                  @annuler="showModalConfirmation = false"
-                  @confirmer="handleConfirmeSuppression"
+          <TModal v-model="showModal" :title="titleModal"
+          >
+            <TQuittanceTrancheForm
+              :loading="updateQuittanceTranche.isPending.value"
+              :quittance-tranche="quittanceTrancheToEdit"
+              @success="onFormSuccess"
+              @cancel="closeModal"
+            />
+          </TModal>
+          <TModal v-model="showModalConfirmation" title="Demande de confirmation">
+                        <TDemandeConfirmation
+                          @annuler="showModalConfirmation = false"
+                          @confirmer="handleConfirmeSuppression"
+                        >
+                          <template #message>
+                            <p class="text-xl text-neutral-800 dark:text-neutral-300 pb-4">
+                              Voulez-vous supprimer cette tranche N°:
+                              <span class="font-extrabold">{{ quittanceTrancheToEdit?.numeroTranche }}</span>
+                            </p>
+                          </template>
+                        </TDemandeConfirmation>
+          </TModal>
+            <!-- ⭐ MODALE D'AFFICHAGE PDF -->
+          <TModal
+            v-model="showPdfModal"
+            :title="`Aperçu : ${pdfFilename}`"
+            width="95%"
+            height="95%"
+          >
+            <template #default>
+              <div v-if="isPdfLoading" class="flex justify-center items-center h-64">
+                <span class="text-neutral-500 animate-pulse">Génération du PDF en cours...</span>
+              </div>
+              <TPdfViewer v-else :blob="pdfBlob" :filename="pdfFilename" />
+            </template>
+            <template #footer>
+              <div class="flex justify-end gap-3">
+                <TButton
+                  variant="soft"
+                  @click="showPdfModal = false" 
+                  class="px-4 py-2 text-sm font-medium text-neutral-600 hover:text-neutral-800"
                 >
-                  <template #message>
-                    <p class="text-xl text-neutral-800 dark:text-neutral-300 pb-4">
-                      Voulez-vous supprimer cette tranche N°:
-                      <span class="font-extrabold">{{ quittanceTrancheToEdit?.numeroTranche }}</span>
-                    </p>
-                  </template>
-                </TDemandeConfirmation>
-  </TModal>
+                  Fermer
+                </TButton>
+              </div>
+            </template>
+          </TModal>           
+          <!-- ⭐ MODALE D'AFFICHAGE PLACEMENT (SECURITE) -->
+          <TModal v-model="showModalSecurite" title="Sécurité" width="90%" height="85%">   
+            <template #default><TQuittancePlacement :is-formulaire-saisie="true"/></template>
+            <template #footer>
+              <div class="flex justify-between">
+                <TButton variant="solid" width="xl" @click="showModalSecurite=false">Fermer</TButton>
+              </div>
+            </template>    
+          </TModal>
 </template>

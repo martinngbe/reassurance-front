@@ -16,7 +16,7 @@ import TAction from '@/composants/utilitaire/TAction.vue'
 import { useToast } from '@/composants/toast/useToast.ts'
 import { 
   ECRAN_BORDEREAU, ECRAN_COMPTE, ECRAN_CONSULTATION, ECRAN_ECHEANCE_PMD, 
-  ECRAN_FACULTATIVE, ECRAN_PLACEMENT, ECRAN_TRANCHE, MODULE_CESSION, 
+  ECRAN_FACULTATIVE, ECRAN_PLACEMENT, ECRAN_QUITTANCE_TRANCHE, MODULE_CESSION, 
   useEcransStore 
 } from '@/services/ecrans/ecrans.store.ts'
 import TQuittanceForm from './TQuittanceForm.vue'
@@ -69,7 +69,7 @@ const isEcranEcheancePmd = ecranStore.currentEcran === ECRAN_ECHEANCE_PMD
 const isEcranPlacement = ecranStore.currentEcran === ECRAN_PLACEMENT
 const isEcranCompte = ecranStore.currentEcran === ECRAN_COMPTE
 const isEcranConsultation = ecranStore.currentEcran === ECRAN_CONSULTATION
-const isEcranTranche = ecranStore.currentEcran === ECRAN_TRANCHE
+const isEcranTrancheXs = ecranStore.currentEcran === ECRAN_QUITTANCE_TRANCHE
 
 // ============================================
 // LOGIQUE MÉTIER & FILTRES
@@ -84,12 +84,15 @@ const natureOffreIdVal = computed(() => quittanceStore.filtreNatureOffreId)
 
 const policeIdVal = (isEcranBordereau || isEcranPlacement || isEcranEcheancePmd) ? null : toValue(policeId)
 const isFacVal = isEcranBordereau ? true : isEcranCompte ? false : null
-const isProportionnelleVal = (isEcranEcheancePmd || isEcranTranche) ? false : null
+const isXsVal     = isEcranTrancheXs? true : null
+const isProportionnelleVal = (isEcranEcheancePmd || isEcranTrancheXs) ? false : null
 
 const titreQuittance = isCession ? "QUITTANCES CESSION " : "QUITTANCES ACCEPTATION "
-titreFenetre.value = isEcranBordereau ? titreQuittance + " FAC " :
-  (isEcranEcheancePmd || isEcranTranche) ? titreQuittance + " NON PROPORTIONNELLES " : 
-  isEcranCompte ? titreQuittance + " TRAITÉS " : titreQuittance
+titreFenetre.value = 
+  isEcranBordereau    ? titreQuittance + " FAC " :
+  isEcranTrancheXs    ? titreQuittance + " XS " :
+  isEcranEcheancePmd  ? titreQuittance + " NON PROPORTIONNELLES " : 
+  isEcranCompte       ? titreQuittance + " TRAITÉS " : titreQuittance
 
 // ============================================
 // COMPUTED POUR LA PAGINATION + RECHERCHE
@@ -112,6 +115,7 @@ const store = useQuittances({
   natureOffreId: natureOffreIdVal,
   isCession: isCession,
   isFac: isFacVal,
+  isXs : isXsVal,
   isProportionnelle: isProportionnelleVal,
   params: paginationParams,
 })
@@ -194,10 +198,10 @@ const handlePrintOne = async () => {
   // lecture de la quittance sélectionnée
   const quittanceId = Number(selectedQuittances.value[0])
   const quittance = quittanceRows.value.find((u: any) => u.id === quittanceId)
-   showPdfModal.value = true
-  isPdfLoading.value = true
-  pdfFilename.value = `Quittance-${quittance?.numero}.pdf`
- 
+    showPdfModal.value = true
+    isPdfLoading.value = true
+    pdfFilename.value = `Quittance-${quittance?.numero}.pdf`
+  
   pdfBlob.value = null
   console.warn('QUITTANCES.VUES')
   try {
@@ -212,33 +216,11 @@ const handlePrintOne = async () => {
   }
 }
 
-// const handlePrintList = async () => {
-//   isPdfLoading.value = true
-//   pdfFilename.value = 'Liste-Acteurs.pdf'
-//   showPdfModal.value = true
-//   pdfBlob.value = null
-
-//   try {
-//     // On réutilise les paramètres de recherche et tri actuels
-//     const currentParams = { ...params.value }
-//     delete currentParams.page
-//     delete currentParams.limit
-
-//     pdfBlob.value = await acteurApi.printList(currentParams as any)
-//   } catch (err: any) {
-//     error('Erreur lors de la génération de la liste PDF', 'Erreur')
-//     showPdfModal.value = false
-//   } finally {
-//     isPdfLoading.value = false
-//   }
-// }
 
 // //////////////////////////////////////////
 // MENU CONTEXTUEL 
 // //////////////////////////////////////////
-// const handleMenuContextuel =(event: any)=>{
-//   openMenu(event)
-// }
+
 // ============ Clic droit SUR une ligne ============
 const onRowContextMenu = (
   event: MouseEvent,
@@ -286,7 +268,7 @@ const getQuittanceMenu = (row: Quittance): MenuItem[] => [
     }
   },
   {
-    label: 'Tranche',
+    label: 'Tranche XS',
     //shortcut: 'Ctrl+S',
     action: () => {
       quittanceTrancheStore.clearSelection()
@@ -452,12 +434,13 @@ watch(tableSearch, () => {
     </template>
   </TModal>
 
-  <!-- ⭐ MODALE D'AFFICHAGE PLACEMENT (SECURITE) -->
+  <!-- ⭐ MODIFICATION QUITTANCE -->
   <TModal v-model="showModalModification" :title="titleModal" width="60%" height="75%">
     <TQuittanceForm :loading="updateQuittance.isPending.value" @success="onFormSuccess" @cancel="closeModal" />
   </TModal>
+   <!-- ⭐ MODALE D'AFFICHAGE PLACEMENT (SECURITE) -->
   <TModal v-model="showModalSecurite" title="Sécurité" width="90%" height="85%">   
-    <template #default><TQuittancePlacement/></template>
+    <template #default><TQuittancePlacement :is-formulaire-saisie="true"/></template>
     <template #footer>
       <div class="flex justify-between">
         <TButton variant="solid" width="xl" @click="showModalSecurite=false">Fermer</TButton>
@@ -466,7 +449,7 @@ watch(tableSearch, () => {
   </TModal>
 
    <!-- ⭐ MODALE D'AFFICHAGE TRANCHE -->
-  <TModal v-model="showModalTranche" title="Tranche" width="90%" height="85%"> 
+  <TModal v-model="showModalTranche" title="Tranche" width="90%" height="85%">
       
     <template #default><TQuittanceTranche/></template>
     <template #footer>

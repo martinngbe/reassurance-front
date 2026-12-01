@@ -20,6 +20,7 @@ export interface UseQuittancesOptions {
   natureOffreId?: Ref<number | null> | number | null
   isCession?: Ref<boolean | null> | boolean | null
   isFac?: Ref<boolean | null> | boolean | null
+  isXs?: Ref<boolean | null> | boolean | null
   isProportionnelle?: Ref<boolean | null> | boolean | null
   params?: ComputedRef<PaginationParams>
 }
@@ -42,6 +43,7 @@ export function useQuittances(options: UseQuittancesOptions = {}) {
     natureOffreId = null,
     isCession = null,
     isFac = null,
+    isXs  = null,
     isProportionnelle = null,
     params = computed(() => DEFAULT_PAGINATION)
   } = options
@@ -64,6 +66,7 @@ export function useQuittances(options: UseQuittancesOptions = {}) {
     natureOffreId: toValue(natureOffreId),
     isCession: toValue(isCession),
     isFac: toValue(isFac),
+    isXs : toValue(isXs),
     isProportionnelle: toValue(isProportionnelle)
   }))
 
@@ -79,6 +82,7 @@ export function useQuittances(options: UseQuittancesOptions = {}) {
       const natureOffreIdVal = toValue(natureOffreId)
       const isCessionVal = toValue(isCession)
       const isFacVal = toValue(isFac)
+      const isXsVal  = toValue(isXs)
       const isProportionnelleVal = toValue(isProportionnelle)
       const paramsVal = toValue(params)
 
@@ -96,6 +100,7 @@ export function useQuittances(options: UseQuittancesOptions = {}) {
         ...(natureOffreIdVal != null && { natureOffreId: natureOffreIdVal }),
         ...(isCessionVal != null && { isCession: isCessionVal }),
         ...(isFacVal != null && { isFac: isFacVal }),
+        ...(isXsVal != null && { isXs: isXsVal }),
         ...(isProportionnelleVal != null && { isProportionnelle: isProportionnelleVal }),
       },
       signal // ✅ Passer le signal à l'API

@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import TLayoutModule from '@/composants/layout/TLayoutModule.vue';
-
 import {  ref } from 'vue';
 import QuittanceTranches from './QuittanceTranches.vue';
 
