@@ -36,8 +36,10 @@ export const useQuittanceStore = defineStore('quittanceStore', () => {
 
   // ==================== ACTIONS QUITTANCE ====================
   const clearSelection = () => {
+    console.warn("__________ INITIALISTAION QUITTANCE __________")
     currentQuittance.value = null
     selectedQuittances.value = []
+    resetFiltres()
   }
   const setSelectedQuittances = (ids: (string | number)[]) => { selectedQuittances.value = ids }
   const selectQuittance = (quittance: Quittance | null) => { currentQuittance.value = quittance }
@@ -52,7 +54,13 @@ export const useQuittanceStore = defineStore('quittanceStore', () => {
   const removeIfCurrent = (id: number) => {
     if (currentQuittance.value?.id === id) currentQuittance.value = null
   }
-
+  // const clearSelection = () => {
+  //   console.warn("__________ INITIALISTAION POLICE __________")
+  //   currentPolice.value = null
+  //   selectedPolices.value = []
+  //   quittanceStore.clearSelection()
+    
+  // }
   // ==================== ACTIONS FILTRES ====================
   const setFiltreCedante = (acteur: Acteur | null) => { filtreCedante.value = acteur; clearSelection() }
   const setFiltreCourtier = (acteur: Acteur | null) => { filtreCourtier.value = acteur ; clearSelection()}

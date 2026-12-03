@@ -42,8 +42,14 @@ const quittanceStore = useQuittanceStore()
 const quittancePlacementStore = useQuittancePlacementStore()
 const quittanceTrancheStore = useQuittanceTrancheStore()
 
-const currentPolice = policeStore.currentPolice
-const natureOffre = currentPolice?.natureOffre
+const currentQuittance =computed(()=> quittanceStore.currentQuittance)
+const currentPolice = computed(()=>currentQuittance.value?.police??   policeStore.currentPolice)
+const natureOffre = computed(()=>currentPolice.value?.natureOffre)
+
+// ✅ Dérivé réactif, JAMAIS assigné manuellement
+const isPoliceXs = computed(() => natureOffre.value?.isXs ?? false)
+
+console.log(' isPoliceXs ',isPoliceXs)
 const quittanceSelected = ref<QuittanceRow | null>(null)
 //  ==================== ⭐ ÉTAT POUR LE PDF ====================
 const showPdfModal = ref(false)
@@ -60,7 +66,7 @@ const showModaleVueSynotique = ref(false)
 const showModalSecurite = ref(false)
 const showModalTranche = ref(false)
 
-const policeId = currentPolice?.id ?? null
+const policeId = currentPolice.value?.id ?? null
 
 const isCession = ecranStore.currentModule === MODULE_CESSION
 const isEcranBordereau = ecranStore.currentEcran === ECRAN_BORDEREAU
@@ -125,7 +131,7 @@ const { quittances, updateQuittance } = store
 type QuittanceRow = Quittance & { [key: string]: any }
 
 // ==================== COLONNES & DONNÉES ====================
-const quittanceColumns = computed(() => quittanceAllColumns(natureOffre, isProportionnelleVal))
+const quittanceColumns = computed(() => quittanceAllColumns(natureOffre.value, isProportionnelleVal))
 const quittanceRows = computed(() => store.quittances.items.value)
 const tableLoading = computed(() => store.quittances.isLoading.value)
 const loadingMore = computed(() => store.quittances.loadingMore.value)
@@ -239,60 +245,80 @@ const onTableContextMenu = (event: MouseEvent): void => {
 
 
 const { open } = useContextMenu();
-const getQuittanceMenu = (row: Quittance): MenuItem[] => [
-  {
-    label: 'Voir le détail',
-    shortcut: 'Entrée',
-    action: () => showModaleVueSynotique.value=true
-  },
-  {
-    label: 'Modifier',
-   // shortcut: 'F2',
-    disabled:  false,
-    action: () => showModalModification.value=true
-  },
-  {
-    label: 'Imprimer',
-   // shortcut: 'F2',
-   // disabled:  false,
-    action: () => handlePrintOne()
-  },
+// const getQuittanceMenu = (row: Quittance): MenuItem[] => [
+//   {
+//     label: 'Voir le détail',
+//     shortcut: 'Entrée',
+//     action: () => showModaleVueSynotique.value=true
+//   },
+//   {
+//     label: 'Modifier',
+//    // shortcut: 'F2',
+//     disabled:  false,
+//     action: () => showModalModification.value=true
+//   },
+//   {
+//     label: 'Imprimer',
+//    // shortcut: 'F2',
+//    // disabled:  false,
+//     action: () => handlePrintOne()
+//   },
   
-  { type: 'separator' },
-  {
-    label: 'Sécurité',
-    //shortcut: 'Ctrl+S',
-    action: () => {
-      quittancePlacementStore.clearSelection()
-      showModalSecurite.value=true;
-    }
-  },
-  {
-    label: 'Tranche XS',
-    //shortcut: 'Ctrl+S',
-    action: () => {
-      quittanceTrancheStore.clearSelection()
-      showModalTranche.value=true;
-    }
-  },
-  /*{
-    label: 'Envoyer par email',
-    action: () => envoyerEmail(row)
-  },
-  {
-    label: 'Télécharger PDF',
-    action: () => telechargerPDF(row)
-  },
-  { type: 'separator' },
-  {
-    label: 'Annuler la quittance',
-    danger: true,
-    disabled: row.statut === 'ANNULÉE',
-    action: () => annuler(row)
-  }
-  */
-]
-
+//   { type: 'separator' },
+//   {
+//     label: 'Sécurité',
+//     //shortcut: 'Ctrl+S',
+//     disabled: isPoliceXs.value, // la sécurité d'une Police XS se fait via Les Tranches
+//     action: () => {
+//       quittancePlacementStore.clearSelection()
+//       showModalSecurite.value=true;
+//     }
+//   },
+//   {
+//     label: 'Tranche XS',
+//     //shortcut: 'Ctrl+S',
+//     disabled: !isPoliceXs.value,
+//     action: () => {
+//       quittanceTrancheStore.clearSelection()
+//       showModalTranche.value=true;
+//     }
+//   },
+//   /*{
+//     label: 'Envoyer par email',
+//     action: () => envoyerEmail(row)
+//   },
+//   {
+//     label: 'Télécharger PDF',
+//     action: () => telechargerPDF(row)
+//   },
+//   { type: 'separator' },
+//   {
+//     label: 'Annuler la quittance',
+//     danger: true,
+//     disabled: row.statut === 'ANNULÉE',
+//     action: () => annuler(row)
+//   }
+//   */
+// ]
+const getQuittanceMenu = (row: Quittance): MenuItem[] => {
+  const rowIsXs = row.police?.natureOffre?.isXs ?? false
+  return [
+    { label: 'Voir le détail', shortcut: 'Entrée', action: () => showModaleVueSynotique.value = true },
+    { label: 'Modifier', disabled: false, action: () => showModalModification.value = true },
+    { label: 'Imprimer', action: () => handlePrintOne() },
+    { type: 'separator' },
+    {
+      label: 'Sécurité',
+      disabled: rowIsXs, // ✅ dépend de la ligne cliquée, pas d'un état global
+      action: () => { quittancePlacementStore.clearSelection(); showModalSecurite.value = true }
+    },
+    {
+      label: 'Tranche XS',
+      disabled: !rowIsXs,
+      action: () => { quittanceTrancheStore.clearSelection(); showModalTranche.value = true }
+    },
+  ]
+}
 const getTableMenu = (): MenuItem[] => [
   {
     label: 'Nouvelle quittance',
@@ -317,6 +343,8 @@ watch(tableSearch, () => {
     // Le watchKeys dans useQuittance gère le reset + refetch
   }, 300)
 })
+
+
 </script>
 
 <template>
@@ -374,6 +402,8 @@ watch(tableSearch, () => {
         :active-modifier="isLigneSelectionnee"
         :active-impression="isLigneSelectionnee"
         :active-actualiser="true"
+        :masque-impression="true"
+        :masque-autre="true"
         @modifier="handleModifier"
         @actualiser="handleActualiser"
       />
@@ -381,6 +411,8 @@ watch(tableSearch, () => {
         :masque-nouveau="true"
         :masque-modifier="true"
         :masque-supprimer="true"
+        :masque-impression="true"
+        :masque-autre="true"
         :active-actualiser="true"
         @actualiser="handleActualiser"
       />
@@ -390,6 +422,9 @@ watch(tableSearch, () => {
     <template #cell-isCession="{ row }"><IconeValider v-if="row.police.isCession" /><IconeNonValider v-else /></template>
     <template #cell-isIard="{ row }"><IconeValider v-if="row.police.isIard" /><IconeNonValider v-else /></template>    
     <template #cell-isSinistree><IconeNonValider /></template>
+    <template #cell-quittancePlacements="{ value }"> <IconeValider v-if="value.length>0"/><IconeValider v-else/></template>
+
+
     <template #cell-police="{ value }"><span class="font-mono uppercase" v-if="value">{{ value.acteurCedante.sigle }}</span></template>
     <template #cell-mouvement="{ value }"><span class="font-mono uppercase">{{ value.code }}</span></template>
     <template #cell-dateEffet="{ value }"><span class="font-mono uppercase" v-if="value">{{ value }}</span><span class="font-mono uppercase" v-else>TBA</span></template>

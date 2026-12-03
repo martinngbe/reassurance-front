@@ -371,23 +371,24 @@ watch(tableSearch, () => {
       </div>
     </template>
 
-        <template #caption="{selectedCount , total}">
-          <div class="flex items-center justify-between gap-4">                
-                <QuittanceInfoPolice />
-                <!-- Boutons d'action existants -->
-                <TAction
-                  :active-nouveau="total < nombreTrancheMax"
-                  :active-modifier="isLigneSelectionnee"
-                  :active-impression="isLigneSelectionnee"
-                  :active-supprimer="isLigneSelectionnee"
-                  :active-actualiser="total>0"
-                  @modifier="handleModifier"
-                  @nouveau="handleNouveau"
-                  @supprimer="handleSupprimer"
-                  @actualiser="handleRefreshQuittanceTranche"
-                />
-          </div>
-        </template>       
+  <template #caption="{selectedCount , total}">
+    <div class="flex items-center justify-between gap-4">                
+          <QuittanceInfoPolice />
+          <!-- Boutons d'action existants -->
+          <TAction
+            :active-nouveau="total < nombreTrancheMax"
+            :active-modifier="isLigneSelectionnee"
+            :active-impression="isLigneSelectionnee"
+            :active-actualiser="true"
+            :masque-autre="true"
+            :masque-impression="true"
+            @modifier="handleModifier"
+            @nouveau="handleNouveau"
+            @supprimer="handleSupprimer"
+            @actualiser="handleRefreshQuittanceTranche"
+          />
+    </div>
+  </template>       
         <template #cell-primeTranche="{ value }">
             <TDisplayNumber :value="value" />
         </template>  

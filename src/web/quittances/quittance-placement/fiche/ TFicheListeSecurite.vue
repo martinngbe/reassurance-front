@@ -7,6 +7,8 @@ import TDisplayPourCentage from '@/composants/utilitaire/TDisplayPourCentage.vue
 // ─── Données ─────────────────────────────────────────────────────────────────
 const quittance = computed(() => useQuittanceStore().currentQuittance);
 const listeSecurite = computed(() => quittance.value?.quittancePlacements ?? []);
+const quittanceTranches = computed(()=> quittance.value?.quittanceTranches)
+const nombreTranche = computed(()=>quittanceTranches.value?.length ?? 0)
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 const isEmpty = (v: unknown): v is null | undefined => v === undefined || v === null;
@@ -75,6 +77,7 @@ const css = {
         <tr>
           <th :class="css.th">Rétrocessionnaire</th>
           <th :class="css.th">Nature</th>
+          <th v-if="nombreTranche>1" class="text-center" >N°Tranche</th>
           <th :class="css.thNum">Taux cession</th>
           <th :class="css.thNum">Estimation prime</th>
           <th :class="css.thNum">Prime cédée</th>
@@ -97,7 +100,7 @@ const css = {
             </div>
           </td>
           <td :class="css.td">{{ securite.naturePlacement?.libelle ?? EMPTY }}</td>
-
+          <td v-if="nombreTranche>1" :class="css.td" class="text-center">{{ securite.quittanceTranche?.numeroTranche ?? EMPTY }}</td>
           <td :class="css.tdNum">
             <TDisplayPourCentage v-if="!isEmpty(securite.tauxCession)" :value="securite.tauxCession" />
             <span v-else>{{ EMPTY }}</span>

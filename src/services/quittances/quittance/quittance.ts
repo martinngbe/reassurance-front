@@ -109,6 +109,7 @@ export function quittanceAllColumns(
                           { key: 'numero',       label: 'N°Quittance',  width: 200,   minWidth: 80 , resizable:true},
                           { key: 'isCession',    label: 'Cess°',        width: 50,   minWidth: 80,  align: 'center' },
                           { key: 'isIard',       label: 'IARD',         width: 50,   minWidth: 80,  align: 'center' },
+                          { key: 'quittancePlacements',       label: 'Sécurité',         width: 50,   minWidth: 80,  align: 'center' },
                         
                           { key: 'isSinistree',  label: 'Sinistrée',    width: 50,   minWidth: 80,  align: 'center' },
                           { key: 'dateEffet',    label: 'Date Effet',   width: 200,  minWidth: 200, align: 'center' },

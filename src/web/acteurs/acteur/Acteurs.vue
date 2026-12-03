@@ -280,8 +280,10 @@ watch(tableSearch, () => {
         :active-modifier="isLigneSelectionnee"
         :active-nouveau="true"
         :active-actualiser="true"
-        :active-impression="total>0"
+        :masque-impression="true"
+        :masque-autre="true"
         :masque-supprimer="true"
+
         @nouveau="handleNouveau"
         @modifier="handleModifier"
         @actualiser="handleActualise"

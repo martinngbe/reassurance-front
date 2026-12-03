@@ -282,8 +282,8 @@ watch(tableSearch, () => {
         <TAction
           :active-nouveau="true"
           :active-autre="true"
-          content-autre="Générer automatique"
-          content-nouveau="Générer manuellement"
+          content-autre="Génération automatique"
+          content-nouveau="Génération manuelle"
           :active-modifier="isLigneSelectionnee"
           :active-supprimer="isLigneSelectionnee"
           :active-impression="isLigneSelectionnee"

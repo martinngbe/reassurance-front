@@ -22,6 +22,8 @@ import QuittanceInfoPolice from '../quittance/fiche/QuittanceInfoPolice.vue'
 import { useQuittanceTrancheStore } from '@/services/quittances/quittance-tranche/quittance-tranche.store.ts'
 import { ECRAN_QUITTANCE_TRANCHE, useEcransStore } from '@/services/ecrans/ecrans.store.ts'
 import TQuittancePlacement from './TQuittancePlacement.vue'
+import TButton from '@/composants/forms/TButton.vue'
+import TCumulBadge from '@/composants/utilitaire/TCumulBadge.vue'
 
 const props = defineProps<{
   isPlacementQuittancePlacement?: boolean 
@@ -36,6 +38,8 @@ const quittancePlacementStore = useQuittancePlacementStore()
 
 
 const policeQuittance = computed(()=> currentQuittance.value?.police)
+const quittanceTranches = computed(()=> currentQuittance.value?.quittanceTranches)
+const nombreTranche = computed(()=>quittanceTranches.value?.length ?? 0)
 const natureOffre = computed(()=> policeQuittance.value?.natureOffre)
 const isProportionnelle = computed(()=> natureOffre.value?.isProportionnelle)
 const isQuittanceXs = computed(()=> natureOffre.value?.isXs)
@@ -88,10 +92,10 @@ const quittanceTrancheId = !isEcranTrancheXs && !isQuittanceXs
   ? null
   : currentQuittanceTranche.value?.id ?? null
 
-console.warn(' __ QuittancePlacements.vue __ ')  
-console.log('isEcranTrancheXs :',isEcranTrancheXs) 
-console.log('quittanceId :',quittanceId) 
-console.log('quittanceTrancheId :',quittanceTrancheId) 
+// console.warn(' __ QuittancePlacements.vue __ ')  
+// console.log('isEcranTrancheXs :',isEcranTrancheXs) 
+// console.log('quittanceId :',quittanceId) 
+// console.log('quittanceTrancheId :',quittanceTrancheId) 
 const store = useQuittancePlacements(quittanceId,quittanceTrancheId,params)
 
 // ✅ Destructurer les mutations dont tu as besoin
@@ -103,10 +107,13 @@ const quittancePlacementToEdit = ref<QuittancePlacement | null | undefined>(null
 // ==================== COLONNES ====================
 const quittancePlacementColumns = computed(()=>{
     const allColumns: TableColumn[] = [
-                    { key: 'numero',          label: 'N°',               width: 200,  minWidth: 80 , },                   
+                    { key: 'numero',          label: 'N°',               width: 200,  minWidth: 80 , },
+                                       
                     { key: 'acteur',          label: 'Rétrocessionnaire',width: 250,  minWidth: 80 , },
-                    { key: 'naturePlacement', label: 'Nature'           ,width: 250,  minWidth: 80 , },
+                    { key: 'quittanceTranche',label: 'N°Tranche'        ,width: 100,  minWidth: 80 , align:'center'},
                    
+                    { key: 'naturePlacement', label: 'Nature'           ,width: 250,  minWidth: 80 , },
+                  
                     { key: 'tauxCession',     label: 'Taux Cession',     width: 80,   minWidth: 100,  align:'right' },                     
                     { key: 'primeBrute',      label: 'Prime Brute',      width: 150,  minWidth: 100,  align:'right' },
                     { key: 'estimationPrime', label: 'Estimation Prime', width: 150,  minWidth: 100,  align:'right' },
@@ -119,12 +126,15 @@ const quittancePlacementColumns = computed(()=>{
 
 
       const excludedKeys = new Set<string>() 
-      if(isProportionnelle)  {
+      if(isProportionnelle.value)  {
             excludedKeys.add( 'primeBrute' )
-           // excludedKeys.add( 'tauxRetention' )    
-           // excludedKeys.add( 'tauxCommission' )
+            excludedKeys.add( 'quittanceTranche' )    
+            excludedKeys.add( 'estimationPrime' )
       }  
-      
+      if(isQuittanceXs.value){
+            excludedKeys.add( 'primeBrute' )
+           // excludedKeys.add( 'primeCedee' )
+      }
          // 3. Application du filtre
       if (excludedKeys.size === 0) return allColumns
       return allColumns.filter(
@@ -307,38 +317,54 @@ watch(tableSearch, () => {
     </template>
 
         <template #caption>
-          <div class="flex items-center justify-between gap-4">
-            <!-- ✅ AJOUT : Indicateur de cumul -->
-            <div
-              class="flex items-center gap-3 rounded-lg border px-3 py-1.5 text-xs"
-              :class="
-                isCumulDepasse
-                  ? 'border-red-300 bg-red-50 text-red-700 dark:border-red-900 dark:bg-red-950 dark:text-red-300'
-                  : 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950 dark:text-emerald-300'
-              "
-            >
-              <span class="font-semibold">Cumul :</span>
-              <span v-if="isProportionnelle">{{ cumulTauxCession.toFixed(2) }}% / {{ tauxAccepte.toFixed(2) }}%</span>
-              <span v-else>{{ cumulTauxCession.toFixed(2) }}% / 100%</span>
-             
-              <span class="opacity-75">•</span>
-              <span class="font-semibold">Disponible :</span>
-              <span>{{ tauxDisponible.toFixed(2) }}%</span>
-            </div>
-            <QuittanceInfoPolice/>
-            <!-- Boutons d'action existants -->
-            <TAction
-              :active-nouveau="true"
-              :masque-autre="true"
-              :active-modifier="isLigneSelectionnee"
-              :active-impression="isLigneSelectionnee"
-              :active-supprimer="isLigneSelectionnee"
-              :active-actualiser="true"
-              @modifier="handleModifier"
-              @nouveau="handleNouveau"
-              @supprimer="handleSupprimer"
-              @actualiser="handleRefreshQuittancePlacement"
-            />
+          
+          <div class="flex items-center justify-between gap-3 w-full">
+           
+                    <!-- ✅ AJOUT : Indicateur de cumul -->
+                    <TCumulBadge  v-if="isQuittanceXs && nombreTranche===1"
+                      label="Cumul :"
+                      :current="cumulTauxCession"
+                      :max="100"
+                      :precision="2"
+                    />
+                    <TCumulBadge  v-if="isProportionnelle"
+                      label="Cumul :"
+                      :current="cumulTauxCession"
+                      :max="tauxAccepte"
+                      :precision="2"
+                    />
+                    <!--div
+                      class="flex items-center gap-3 rounded-lg border px-3 py-1.5 text-xs"
+                      :class="
+                        isCumulDepasse
+                          ? 'border-red-300 bg-red-50 text-red-700 dark:border-red-900 dark:bg-red-950 dark:text-red-300'
+                          : 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950 dark:text-emerald-300'
+                      "
+                    >
+                      <span class="font-semibold">Cumul :</span>
+                      <span v-if="isProportionnelle">{{ cumulTauxCession.toFixed(2) }}% / {{ tauxAccepte.toFixed(2) }}%</span>
+                      <span v-else>{{ cumulTauxCession.toFixed(2) }}% / 100%</span>
+                    
+                      <span class="opacity-75">•</span>
+                      <span class="font-semibold">Disponible :</span>
+                      <span>{{ tauxDisponible.toFixed(2) }}%</span>
+                    </div-->
+
+                  <QuittanceInfoPolice/>
+                  <!-- Boutons d'action existants -->
+                  <TAction
+                    :active-nouveau="true"
+                    :masque-autre="true"
+                    :active-modifier="isLigneSelectionnee"
+                    :active-impression="isLigneSelectionnee"
+                    :masque-impression="true"
+                    :active-supprimer="isLigneSelectionnee"
+                    :active-actualiser="true"
+                    @modifier="handleModifier"
+                    @nouveau="handleNouveau"
+                    @supprimer="handleSupprimer"
+                    @actualiser="handleRefreshQuittancePlacement"
+                  />
           </div>
         </template> 
              
@@ -377,6 +403,11 @@ watch(tableSearch, () => {
         <template #cell-naturePlacement="{ value }">
           <p  v-if="value">{{  value.libelle }}</p>
         </template> 
+        <template #cell-quittanceTranche="{ value }">
+          <p  v-if="value">{{  value.numeroTranche }}</p>
+        </template> 
+
+        
   </TTable>
 
   

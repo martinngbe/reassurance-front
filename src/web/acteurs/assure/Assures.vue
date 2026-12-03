@@ -195,6 +195,7 @@ watch(tableSearch, () => {
         :active-actualiser="total>0"
         :masque-impression="true"
         :masque-supprimer="true"
+        :masque-autre="true"
         @nouveau="handleNouveau"
         @modifier="handleModifier"
         @actualiser="handleActualise"
