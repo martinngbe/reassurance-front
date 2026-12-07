@@ -15,7 +15,7 @@
     </TButton>
 
      <!-- Slot header -->
-    <slot name="header" />
+    <slot name="footer" />
   </div>
 </template>
 

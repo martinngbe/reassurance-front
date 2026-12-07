@@ -11,6 +11,7 @@ import type { EcheancePmd, EcheancePmdFormData } from '@/services/flux-financier
 import { useEcheancePmdStore } from '@/services/flux-financiers/echeance-pmd/echeance-pmd.store'
 import { formatNumber } from '@/utilitaire/number'
 import { useQuittanceTrancheCumul } from '@/services/quittances/quittance-tranche/useQuittanceTrancheCumul'
+import { epsilon } from '@/services/common/constantes'
 
 const quittanceStore = useQuittanceStore()
 // ✅ Rendre currentQuittance réactif
@@ -123,7 +124,7 @@ const usedPrime = computed(() => {
 })
 
 const isCountExceeded = computed(() => usedEcheances.value > maxEcheances.value)
-const isPrimeExceeded = computed(() => usedPrime.value > maxPrime.value)
+const isPrimeExceeded = computed(() => usedPrime.value > maxPrime.value + epsilon)
 const isFormInvalid = computed(() => isCountExceeded.value || isPrimeExceeded.value)
 
 // ==================== PAYLOAD & SUBMIT ====================

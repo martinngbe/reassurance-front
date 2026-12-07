@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { epsilon } from '@/services/common/constantes';
 import { computed } from 'vue'
 
 const props = withDefaults(defineProps<{
@@ -15,7 +16,7 @@ const percentage = computed(() => {
   return Math.min((props.current / props.max) * 100, 100)
 })
 
-const isOver = computed(() => props.current > props.max)
+const isOver = computed(() => props.current  > props.max+epsilon)
 const isWarning = computed(() => percentage.value >= 80 && !isOver.value)
 
 const barColor = computed(() => {

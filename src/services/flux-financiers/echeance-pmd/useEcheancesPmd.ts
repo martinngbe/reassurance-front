@@ -9,10 +9,13 @@ import { PAGE_SIZE } from '@/utilitaire/utilitaire'
 import { useEcheancePmdStore } from './echeance-pmd.store'
 
 const KEY = 'echeancesPmd'
-
+type GenerationPmdVariables = {
+  quittanceId: number;
+  numeroDuMois: number;
+};
 // ⭐ Interface pour les options
 export interface UseEcheancesPmdOptions {
-  quittanceId?: Ref<number> | number | null
+  quittanceId?: Ref<number> | number | null  
   params?: ComputedRef<PaginationParams>
 }
 const DEFAULT_PAGINATION: PaginationParams = {
@@ -111,12 +114,21 @@ export function useEcheancesPmd(options: UseEcheancesPmdOptions = {}) {
       queryClient.invalidateQueries({ queryKey: [KEY] })
     },
   })
-
+  // ==================== GENERATION AUTOMATIQUE ====================
+  const generationEcheancePmd = useMutation({
+    mutationFn: (data: GenerationPmdVariables) => 
+      echeancePmdApi.generation(data.quittanceId ,data.numeroDuMois),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: [KEY] })
+      echeancesPmd.refresh()
+    },
+  })
   return {
     echeancesPmd,
     createEcheancePmd,
     updateEcheancePmd,
     deleteEcheancePmd,
+    generationEcheancePmd,
     refresh: echeancesPmd.refresh,
   }
 }

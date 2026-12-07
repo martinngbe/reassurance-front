@@ -21,5 +21,10 @@ export const echeancePmdApi = {
 
   delete: (id: number) =>
     apiClient.delete<void>(`${BASE}/${id}`).then((r) => r.data),
+
+  generation: (quittanceId: number ,numeroDuMois:number ) =>
+    apiClient.post<IResponse>(`${BASE}/generation/${quittanceId}/${numeroDuMois}`, {}).then((r) => r.data.data),
+
+  
 };
 

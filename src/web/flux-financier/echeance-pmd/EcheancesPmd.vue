@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import TTable from '@/composants/display/TTable.vue'
-import type { SortState, TableColumn } from '@/composants/forms/common'
+import type { OptionsInput, SortState, TableColumn } from '@/composants/forms/common'
 import { computed, ref,  watch } from 'vue'
 import { PAGE_SIZE } from '@/utilitaire/utilitaire'
 
@@ -21,6 +21,8 @@ import TCumulBadge from '@/composants/utilitaire/TCumulBadge.vue'
 import { useQuittanceTrancheCumul } from '@/services/quittances/quittance-tranche/useQuittanceTrancheCumul.ts'
 import TButton from '@/composants/forms/TButton.vue'
 import TSelecteurMois from '@/composants/utilitaire/TSelecteurMois.vue'
+import TAlert from '@/composants/display/TAlert.vue'
+import TDisplayDecimal from '@/composants/utilitaire/TDisplayDecimal.vue'
 
 
 //const titreFenetre = ref('échéances PMD')
@@ -43,6 +45,14 @@ const showModalConfirmation = ref(false)
 const showModalGenerationAutomatique = ref(false)
 const quittanceStore = useQuittanceStore()
 const currentQuittance = computed(()=>quittanceStore.currentQuittance)
+//const quittanceTranches = computed(()=>currentQuittance.value?.quittanceTranches?? [])
+// const cumulPrimeTranches = computed(() => 
+//   quittanceTranches.value.reduce(
+//     (total, tranche) => total + (tranche.primeTranche ?? 0), 
+//     0
+//   )
+// )
+
 const titreFenetre = ref('ECHéANCE PMD')
 titreFenetre.value =currentQuittance.value?  "ECHéANCES PMD QUITTANCE N°"+ currentQuittance.value.numero : "ECHéANCE PMD"
 
@@ -58,7 +68,7 @@ const quittanceId = quittanceStore.currentQuittance? quittanceStore.currentQuitt
 const params = {quittanceId}
 console.log(" ----- params:",params)
 // ✅ Destructurer les mutations dont tu as besoin
-const { echeancesPmd, updateEcheancePmd, deleteEcheancePmd } = useEcheancesPmd(params)
+const { echeancesPmd, updateEcheancePmd, deleteEcheancePmd , generationEcheancePmd } = useEcheancesPmd(params)
 
 type EcheancePmdRow = EcheancePmd & { [key: string]: any }
 const echeancePmdToEdit = ref<EcheancePmd | null | undefined>(null)
@@ -158,6 +168,15 @@ const closeModal = () => {
 }
 const handleGenerationAutomatique =()=>{
     showModalGenerationAutomatique.value=true
+}
+const executeGenerationAutomatique=(numeroDuMois :  number)=>{
+      console.warn(' __ EcheancesPmd.executeGenerationAutomatique  __ ')
+      console.log('numeroDuMois: ',numeroDuMois)
+      showModalGenerationAutomatique.value=false
+      generationEcheancePmd.mutateAsync({
+        quittanceId,
+        numeroDuMois
+      })
 }
 // ==================== HANDLERS CRUD ====================
 const onFormSuccess = async (message: string) => {
@@ -280,13 +299,13 @@ watch(tableSearch, () => {
       <div class="flex items-center justify-between gap-3">
         <!-- Actions (gauche) -->
         <TAction
-          :active-nouveau="true"
+          :active-nouveau="maxEcheances != currentEcheancesCount"
           :active-autre="true"
           content-autre="Génération automatique"
           content-nouveau="Génération manuelle"
           :active-modifier="isLigneSelectionnee"
           :active-supprimer="isLigneSelectionnee"
-          :active-impression="isLigneSelectionnee"
+          :masque-impression="true"
           :active-actualiser="totalItems > 0"
           @supprimer="handleSupprimer"
           @modifier="handleModifier"
@@ -368,11 +387,37 @@ watch(tableSearch, () => {
   </TModal>
     <!-- FORMULAIRE GÉNÉRATION AUTOMATIQUE -->
   <TModal v-model="showModalGenerationAutomatique" 
-      title="Génération Automatique">
-
-       <template #default><TSelecteurMois />></template>
+      title="Echéance PMD: Génération Automatique">
+      
+       <template #default>
+          <TSelecteurMois @mois-valide="executeGenerationAutomatique" >
+             <template #header>
+                  <div class="flex flex-col">
+                          <span class="text-xm font-extrabold">Sélectionnez le 1er mois de la 1ère échéance svp ... </span>
+               
+                          <div class="flex items-center gap-2">
+                            <TCumulBadge
+                              label="Échéances"
+                              :current="currentEcheancesCount"
+                              :max="maxEcheances"
+                              :precision="0"
+                            />
+                            <TCumulBadge v-if="!isLoading"
+                              label="Primes"
+                              :current="currentPrimeSum"
+                              :max="maxPrime"
+                              :precision="2"
+                            />
+                            
+                          </div>
+                    </div>
+                     
+            </template>
+          </TSelecteurMois>
+      </template>
        <template #footer>
-           <TButton @click="showModalGenerationAutomatique=false" >
+           <TButton variant="soft"
+              @click="showModalGenerationAutomatique=false" >
               Fermer
            </TButton>
        </template>
