@@ -35,8 +35,9 @@ watch(currentCompte, () => {
 <template>
   <TLayoutModule
     :show-bottom="false"
-    leftSize="30%"
+   
     :show-top="false"
+    left-size="40%"
     >    
         <template #left>
                 <Comptes />

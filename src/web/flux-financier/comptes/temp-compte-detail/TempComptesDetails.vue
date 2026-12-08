@@ -1,12 +1,11 @@
 <script setup lang="ts">
 
 import TTable from '@/composants/display/TTable.vue'
-import type { SortState, TableColumn, TableRow } from '@/composants/forms/common'
+import type { SortState, TableColumn } from '@/composants/forms/common'
 
 import { computed, ref, watch } from 'vue'
 import { PAGE_SIZE } from '@/utilitaire/utilitaire'
 import TModal from '@/composants/display/TModal.vue'
-import TDemandeConfirmation from '@/composants/utilitaire/TDemandeConfirmation.vue'
 import { useToast } from '@/composants/toast/useToast.ts'
 import TAction from '@/composants/utilitaire/TAction.vue'
 import { useTempCompteDetails } from '@/services/flux-financiers/comptes/temp-compte-detail/useTempCompteDetail'
@@ -16,7 +15,6 @@ import { useTempCompteStore } from '@/services/flux-financiers/comptes/temp-comp
 import { useQuittanceStore } from '@/services/quittances/quittance/quittance.store.ts'
 import TDisplayDecimal from '@/composants/utilitaire/TDisplayDecimal.vue'
 import { useTempCompteDetailStore } from '@/services/flux-financiers/comptes/temp-compte-detail/temp-compte-detail.store.ts'
-import { useTempComptes } from '@/services/flux-financiers/comptes/temp-compte/useTempCompte.ts'
 import { useQueryClient } from '@tanstack/vue-query' // ✅ AJOUT
 
 const queryClient = useQueryClient() // ✅ AJOUT
@@ -25,7 +23,7 @@ const currentQuittance = quittanceStore.currentQuittance
 const policeQuittance = currentQuittance?.police
 const natureOffrePolice = policeQuittance?.natureOffre
 const isProportionnelle = natureOffrePolice?.isProportionnelle?? false
-console.log(' ________ TempComptesDetaills ___________')
+console.warn(' ________ TempComptesDetaills ___________')
 console.log(' currentQuittance:',currentQuittance)
 
 const tempCompteStore = useTempCompteStore()
@@ -53,7 +51,7 @@ const params = computed(() => ({
   isNonProportionnelle : isProportionnelle ? null : true,
 }))
 //const titreTableau = computed(()=>currentTempCompte? `Détail compte temporaire : ${currentTempCompte.id}` : `Détail compte temporaire`  )
-const { tempCompteDetails ,deleteTempCompteDetail } = useTempCompteDetails(params)
+const { tempCompteDetails  } = useTempCompteDetails(params)
 const { success, error , info } = useToast()
 const emit = defineEmits<{
   success: [message: string]
@@ -107,14 +105,14 @@ function onSort(state: SortState): void {
 
 // ==================== MODALE ====================
 const showModal = ref(false)
-const showModalfirmation= ref(false)
+//const showModalfirmation= ref(false)
 const titleModal = ref('')
 const tempCompteDetailToEdit = ref<TempCompteDetailRow | null>(null)
 
-const openCreate = () => {
-  if(!currentTempCompte) return
-  showModal.value = true
-}
+// const openCreate = () => {
+//   if(!currentTempCompte) return
+//   showModal.value = true
+// }
 
 const openEdit = (tempCompteDetail: TempCompteDetailRow) => {
   console.log('>>>>>> openEdit = (tempCompteDetail)',tempCompteDetail)
@@ -133,7 +131,7 @@ const onFormSuccess = (message: string) => {
   tempCompteStore.triggerRefresh()  // ✅ déclenche le refresh dans TempComptes.vue
   success(message, 'Succès')
 }
-const handleNouveau = () => openCreate()
+//const handleNouveau = () => openCreate()
 const handleModifier = () => {
   console.log('>>>>>> handleModifier tempCompteDetails.vue >>>>>>>>>>>>>>>>>>')
   console.log('selectedTempCompteDetails.value:',selectedTempCompteDetails.value)
@@ -149,50 +147,50 @@ const handleModifier = () => {
   if (TempCompteDetail) openEdit(TempCompteDetail)
 }
 
-const handleSupprimer = async () => {
-  if (selectedTempCompteDetails.value.length === 0) {
-    info('Veuillez sélectionner une Sous tempCompte svp', 'Info')
-    return
-  }
-  //const rubriqueCompteId = selectedTempCompteDetails.value[0] // 
-  console.log(' ________  selectedTempCompteDetails.value:',selectedTempCompteDetails.value)
-  //console.log('rubriqueCompteId:',rubriqueCompteId)
-  console.log('tempCompteDetailRows.value:',tempCompteDetailRows.value)
-  tempCompteDetailToEdit.value = tempCompteDetailRows.value.find((u:any) => u.compteDetailId === tempCompteDetailId.value)
-  console.log('tempCompteDetailToEdit.value:',tempCompteDetailToEdit.value)
-  if (!tempCompteDetailToEdit.value || !tempCompteDetailToEdit.value.compteDetailId) return
-  showModalfirmation.value=true 
+// const handleSupprimer = async () => {
+//   if (selectedTempCompteDetails.value.length === 0) {
+//     info('Veuillez sélectionner une Sous tempCompte svp', 'Info')
+//     return
+//   }
+//   //const rubriqueCompteId = selectedTempCompteDetails.value[0] // 
+//   console.log(' ________  selectedTempCompteDetails.value:',selectedTempCompteDetails.value)
+//   //console.log('rubriqueCompteId:',rubriqueCompteId)
+//   console.log('tempCompteDetailRows.value:',tempCompteDetailRows.value)
+//   tempCompteDetailToEdit.value = tempCompteDetailRows.value.find((u:any) => u.compteDetailId === tempCompteDetailId.value)
+//   console.log('tempCompteDetailToEdit.value:',tempCompteDetailToEdit.value)
+//   if (!tempCompteDetailToEdit.value || !tempCompteDetailToEdit.value.compteDetailId) return
+//   showModalfirmation.value=true 
   
-}
+// }
 
-const handlConfirmeSuppression = async ()=>{
-  console.log(' ______ handlConfirmeSuppression  ________')
-  console.log('tempCompteDetailToEdit.value:',tempCompteDetailToEdit.value)
+// const handlConfirmeSuppression = async ()=>{
+//   console.log(' ______ handlConfirmeSuppression  ________')
+//   console.log('tempCompteDetailToEdit.value:',tempCompteDetailToEdit.value)
 
 
-  const compteDetailId = tempCompteDetailToEdit.value? tempCompteDetailToEdit.value.compteDetailId: null
-  if (!compteDetailId ) return
-    try {
-        const resultat = await deleteTempCompteDetail.mutateAsync(compteDetailId)
-        console.log(' __________ handlConfirmeSuppression __________ ')
-        console.log(' resultat:',resultat)
-        showModalfirmation.value=false 
+//   const compteDetailId = tempCompteDetailToEdit.value? tempCompteDetailToEdit.value.compteDetailId: null
+//   if (!compteDetailId ) return
+//     try {
+//         const resultat = await deleteTempCompteDetail.mutateAsync(compteDetailId)
+//         console.log(' __________ handlConfirmeSuppression __________ ')
+//         console.log(' resultat:',resultat)
+//         showModalfirmation.value=false 
        
-        success("Opération effectuée avec succès", 'Succès')
-        tempCompteStore.triggerRefresh()  // ✅ refresh du solde parent
+//         success("Opération effectuée avec succès", 'Succès')
+//         tempCompteStore.triggerRefresh()  // ✅ refresh du solde parent
  
-        selectedTempCompteDetails.value = selectedTempCompteDetails.value.filter(
-          (id) => id !== compteDetailId,
-        )
-      } catch (err: any) {
-        console.error('Erreur suppression:', err)
-        const message =  err?.response?.data?.message ||
-            err?.message ||
-            'Une erreur est survenue lors de la suppression.'
-        error(message,'Erreur')
+//         selectedTempCompteDetails.value = selectedTempCompteDetails.value.filter(
+//           (id) => id !== compteDetailId,
+//         )
+//       } catch (err: any) {
+//         console.error('Erreur suppression:', err)
+//         const message =  err?.response?.data?.message ||
+//             err?.message ||
+//             'Une erreur est survenue lors de la suppression.'
+//         error(message,'Erreur')
        
-      }
-}
+//       }
+// }
 const handelRowClick = (row: any , index: number)=>{
   console.log(' _______________________________________')
   console.log(' ______  handelRowClick  row:',row)
@@ -272,13 +270,13 @@ watch(tableSearch, () => {
     <template #caption="{ selectedCount, total }">
        <TAction
           :active-modifier="isLigneSelection"
-          :active-supprimer="isLigneSelection && isExisteTempDetailCompteId"
-          :active-actualiser="total>0"
+          :active-actualiser="true"
          
           :masque-impression="true"
-          :masque-nouveau="true"         
+          :masque-nouveau="true" 
+          :masque-autre="true" 
+          :masque-supprimer="true"       
           @modifier="handleModifier"
-          @supprimer="handleSupprimer"
           @actualiser="handleActualiser"
         
         /> 
@@ -308,18 +306,5 @@ watch(tableSearch, () => {
       @cancel="closeModal"
     />
   </TModal>
-        <!-- Modale du formulaire -->
-      <TModal v-model="showModalfirmation" 
-          title="Demande de confirmation"           >
-            <TDemandeConfirmation   
-              @annuler="showModalfirmation=false"
-              @confirmer="handlConfirmeSuppression"
-            > 
-              <template #message>
-              <p class="text-xl text-neutral-800 dark:text-neutral-300 pb-4">
-                  Voulez-vous supprimer l'information        
-              </p>
-              </template>
-          </TDemandeConfirmation>   
-      </TModal>
+        
 </template>

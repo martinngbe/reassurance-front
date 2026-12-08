@@ -5,21 +5,20 @@ import { computed, ref, watch } from 'vue'
 import { PAGE_SIZE } from '@/utilitaire/utilitaire'
 
 import type { PaginationParams } from '@/type/pagination.ts'
-import TModal from '@/composants/display/TModal.vue'
 import { useComptes } from '@/services/flux-financiers/comptes/compte/useCompte'
 import type { Compte } from '@/services/flux-financiers/comptes/compte/compte'
-//import TCompteForm from './TCompteForm.vue'
 import TAction from '@/composants/utilitaire/TAction.vue'
 import { useToast } from '@/composants/toast/useToast.ts'
 import { useCompteStore } from '@/services/flux-financiers/comptes/compte/compte.store.ts'
 import TDisplayDecimal from '@/composants/utilitaire/TDisplayDecimal.vue'
 import IconeValider from '@/composants/icone/IconeValider.vue'
 import IconeNonValider from '@/composants/icone/IconeNonValider.vue'
-import TTempCompte from '../temp-compte/TTempCompte.vue'
-import TButton from '@/composants/forms/TButton.vue'
-import { useTempCompteStore } from '@/services/flux-financiers/comptes/temp-compte/temp-compte.store.ts'
-import { useTempComptes } from '@/services/flux-financiers/comptes/temp-compte/useTempCompte.ts'
 import { useQuittanceStore } from '@/services/quittances/quittance/quittance.store.ts'
+import { useTempCompteStore } from '@/services/flux-financiers/comptes/temp-compte/temp-compte.store'
+import { useTempComptes } from '@/services/flux-financiers/comptes/temp-compte/useTempCompte'
+import TModal from '@/composants/display/TModal.vue'
+import TButton from '@/composants/forms/TButton.vue'
+import TTempCompte from '../temp-compte/TTempCompte.vue'
 
 // ==================== ÉTAT LOCAL ====================
 const tableDensity = ref<'sm' | 'md' | 'lg'>('lg')
@@ -30,9 +29,9 @@ const emit = defineEmits<{
 }>()
 const { success, error, warning, info } = useToast()
 const quittanceStore = useQuittanceStore()
-const currentQuittance= quittanceStore.currentQuittance
+const currentQuittance= computed(()=>quittanceStore.currentQuittance) 
 const titreFenetre = ref('COMPTES')
-titreFenetre.value =currentQuittance?  "COMPTES QUITTANCE N°"+ currentQuittance.numero : "BORDEREAUX"
+titreFenetre.value =currentQuittance.value?  "COMPTES QUITTANCE N°"+ currentQuittance.value.numero : "BORDEREAUX"
 
 const props = defineProps<{
   masqueAffaireNouvelle?: boolean
@@ -45,12 +44,15 @@ const params = computed<PaginationParams>(() => ({
   search: tableSearch.value.trim() || undefined,
   sortKey: sortState.value.key ?? undefined,
   sortDirection: sortState.value.direction as 'ASC' | 'DESC' | undefined,
+  
 }))
 // ==================== API + CRUD ====================
 // Ne pas destructurer comptes
 const compteStore = useCompteStore()
 const currentCompte = compteStore.currentCompte
-const store = useComptes({})
+const store = useComptes({ 
+  quittanceId: currentQuittance.value?.id,
+  params})
 const { comptes , deleteCompte } = store
 
 type CompteRow = Compte & { [key: string]: any }
@@ -58,10 +60,10 @@ type CompteRow = Compte & { [key: string]: any }
 // ==================== COLONNES ====================
 
 const compteColumns: TableColumn[] = [ 
-  //{ key: 'numero',           label: 'N° Compte',          width: '20%',  minWidth: 150 , sortable: true},
-  { key: 'solde',            label: 'Solde',              width: '35%',  minWidth: 150 , align:'right' },  
-  { key: 'compteType',       label: 'Type',               width: '35%',  minWidth: 150 , }, 
-  { key: 'isEnNotreFaveur',  label: 'En Notre faveur',    width: '30%',  minWidth: 150 , align:'center' },
+  { key: 'numero',           label: 'N° Compte',          width: '150',  minWidth: 80 , sortable: true},
+  { key: 'solde',            label: 'Solde',              width: '200',  minWidth: 150 , align:'right' },  
+  { key: 'compteType',       label: 'Type',               width: '250',  minWidth: 150 , }, 
+  { key: 'isEnNotreFaveur',  label: 'En Notre faveur',    width: '100',  minWidth: 150 , align:'center' },
  
 ]
 
@@ -173,6 +175,7 @@ const handleTransfertTempCompteVersCompte = async () => {
     // ✅ Utiliser .mutateAsync() pour pouvoir faire un await
     const resultat = await transfererCompte.mutateAsync(currentTempCompte.value.id)
     console.log("Transfert réussi :", resultat)
+    comptes.refresh()
     showModal.value = false
   } catch (error) {
     console.error("Erreur lors du transfert :", error)
@@ -241,13 +244,19 @@ watch(
 
     <template #caption="{ selectedCount, total }">
        <TAction
-          :active-actualiser="total>0"
-          :masque-impression="true"
           :active-supprimer="selectedCount>0"
-          :masque-modifier="true"
-          @nouveau="handleNouveau"
+         
           @supprimer="handleSupprimer"
           @actualiser="handleActualise"
+
+          :active-actualiser="true"
+          :active-autre="true"
+          content-autre="Lancer le process de création des comptes"
+         
+          :masque-nouveau="true"
+          :masque-modifier="true"
+          :masque-impression="true" 
+          @autre="handleNouveau" 
         
         /> 
     </template>
@@ -265,24 +274,24 @@ watch(
     </template>
 
   </TTable>
-  <TModal v-model="showModal" width="85%" height="85%"  title="Process de création de compte ....." >
-   
-    <template #default>
-            <TTempCompte  @success="onFormSuccess"/>
-    </template>
-    <template #footer>
-            <div class="flex justify-center gap-5">
-                  <TButton variant="soft"  width="xl"
-                   @click="showModal=false">
-                        
-                         <p class="text-md font-bold uppercase">Annuller</p>  
-                  </TButton>
-                  <TButton variant="solid" width="xl"
-                  @click="handleTransfertTempCompteVersCompte">
-                      <p class="text-md font-bold uppercase">Validation finale</p>  
-                  </TButton>
-            </div>
-    </template>
-  </TModal>
+            <TModal v-model="showModal" width="85%" height="85%"  title="Process de création de compte ....." >
+            
+                    <template #default>
+                            <TTempCompte  @success="onFormSuccess"/>
+                    </template>
+                    <template #footer>
+                            <div class="flex justify-center gap-5">
+                                  <TButton variant="soft"  width="xl"
+                                  @click="showModal=false">
+                                        
+                                        <p class="text-md font-bold uppercase">Annuller</p>  
+                                  </TButton>
+                                  <TButton variant="solid" width="xl"
+                                  @click="handleTransfertTempCompteVersCompte">
+                                      <p class="text-md font-bold uppercase">Validation finale</p>  
+                                  </TButton>
+                            </div>
+                    </template>
+            </TModal>
  
 </template>

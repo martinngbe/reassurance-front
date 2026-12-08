@@ -20,7 +20,7 @@ const DEFAULT_PAGINATION: PaginationParams = {
   limit: PAGE_SIZE,
   search: '',
   sortKey: '',
-  sortDirection: undefined
+  sortDirection: undefined,
 }
 export function useComptes(options: UseComptesOptions = {}) {
   // ⭐ Déstructuration avec valeurs par défaut

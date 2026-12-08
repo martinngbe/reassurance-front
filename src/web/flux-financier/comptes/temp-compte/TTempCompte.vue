@@ -44,7 +44,7 @@ watch(currentTempCompte, () => {
         <template #default>
                 <TempComptesDetails v-if="currentTempCompte && !isPatientez"/>              
                 <TPatientez v-else-if="isPatientez"/>
-                <TSelectionnez message="Créer un Compte temporaire svp ..." v-else/>
+                <TSelectionnez message="Créer un Compte  svp ..." v-else/>
         </template>
 
   </TLayoutModule>

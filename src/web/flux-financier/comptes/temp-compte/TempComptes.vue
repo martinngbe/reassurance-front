@@ -212,10 +212,12 @@ watch(
 
     <template #caption="{ selectedCount, total }">
        <TAction
-          :active-actualiser="total>0"
+          :active-actualiser="true"
+          :active-nouveau="true"
           :masque-impression="true"
           :active-supprimer="selectedCount>0"
           :masque-modifier="true"
+          :masque-autre="true"
           @nouveau="handleNouveau"
           @supprimer="handleSupprimer"
           @actualiser="handleActualise"
